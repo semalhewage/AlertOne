@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation, useParams } from "react-router-dom"; // Added useParams
+import { Link, useLocation, useParams } from "react-router-dom";
 import {
   LayoutDashboard,
   Clock,
@@ -8,13 +8,13 @@ import {
   LogOut,
   Siren,
   ShieldCheck,
+  MessageSquare, // Added Icon
 } from "lucide-react";
 
 export default function ResponderSidebar() {
   const location = useLocation();
-  const { id } = useParams(); // Get the Center ID from the URL
+  const { id } = useParams();
 
-  // Define menu items inside the component to access the 'id'
   const MENU_ITEMS = [
     {
       icon: LayoutDashboard,
@@ -26,13 +26,17 @@ export default function ResponderSidebar() {
       label: "My Incidents",
       path: `/app/${id}/responder/incidents`,
     },
+    {
+      icon: MessageSquare,
+      label: "Messages",
+      path: `/app/${id}/responder/messages`,
+    }, // NEW LINK
     { icon: Clock, label: "History", path: `/app/${id}/responder/history` },
     { icon: User, label: "Profile", path: `/app/${id}/responder/profile` },
   ];
 
   return (
     <aside className="w-64 bg-zinc-950 border-r border-zinc-800 flex flex-col h-screen fixed left-0 top-0 z-50">
-      {/* Header */}
       <div className="h-20 flex items-center px-6 border-b border-zinc-800 bg-zinc-900/50">
         <div className="flex items-center gap-3">
           <div className="bg-emerald-600 p-1.5 rounded-lg shadow-lg shadow-emerald-500/20">
@@ -49,7 +53,6 @@ export default function ResponderSidebar() {
         </div>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 py-6 px-3 space-y-1">
         {MENU_ITEMS.map((item) => {
           const isActive = location.pathname === item.path;
@@ -74,7 +77,6 @@ export default function ResponderSidebar() {
         })}
       </nav>
 
-      {/* Footer / User Profile */}
       <div className="p-4 border-t border-zinc-800 bg-zinc-900/30">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">

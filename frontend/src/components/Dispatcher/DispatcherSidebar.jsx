@@ -29,11 +29,7 @@ export default function DispatcherSidebar() {
       label: "Incidents",
       path: `/app/${id}/dispatcher/incidents`,
     },
-    {
-      icon: Radio,
-      label: "Assignments",
-      path: `/app/${id}/dispatcher/assignments`,
-    },
+
     { icon: Map, label: "Live Map", path: `/app/${id}/dispatcher/map` },
     { icon: Users, label: "Responders", path: `/app/${id}/dispatcher/units` },
     {

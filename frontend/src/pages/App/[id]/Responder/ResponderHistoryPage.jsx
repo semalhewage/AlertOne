@@ -1,11 +1,11 @@
 import React from "react";
+import { motion } from "framer-motion";
 import {
   Calendar,
   Clock,
-  BarChart3,
-  FileText,
   ChevronRight,
-  Download,
+  CheckCircle2,
+  History,
 } from "lucide-react";
 import ResponderSidebar from "../../../../components/Responder/ResponderSidebar";
 
@@ -26,110 +26,93 @@ const PAST_SHIFTS = [
   },
   {
     id: 3,
-    date: "Oct 21, 2025",
-    hours: "12h 15m",
-    incidents: 8,
+    date: "Oct 22, 2025",
+    hours: "12h 00m",
+    incidents: 7,
+    status: "Complete",
+  },
+  {
+    id: 4,
+    date: "Oct 20, 2025",
+    hours: "10h 30m",
+    incidents: 2,
     status: "Complete",
   },
 ];
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, x: -20 },
+  visible: { opacity: 1, x: 0 },
+};
 
 export default function ResponderHistoryPage() {
   return (
     <div className="min-h-screen bg-zinc-950 font-sans text-zinc-200 flex">
       <ResponderSidebar />
-
       <main className="flex-1 ml-64 p-6 lg:p-8">
         {/* Header */}
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-2xl font-bold text-white">
-            History & Performance
-          </h1>
-          <button className="flex items-center gap-2 text-sm font-bold text-blue-400 hover:text-blue-300">
-            <Download className="w-4 h-4" /> Export Report
-          </button>
-        </div>
-
-        {/* Stats Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2 bg-blue-500/10 rounded-lg">
-                <Clock className="w-5 h-5 text-blue-500" />
-              </div>
-              <h3 className="text-sm font-bold text-zinc-400">Avg. Response</h3>
-            </div>
-            <p className="text-3xl font-bold text-white">4m 12s</p>
-            <p className="text-xs text-emerald-500 mt-1">
-              ↓ 12% faster than avg
+        <div className="flex items-center gap-4 mb-8">
+          <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-2xl">
+            <History className="w-6 h-6 text-zinc-400" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-white">Shift History</h1>
+            <p className="text-zinc-500 text-sm">
+              Record of previous duty cycles.
             </p>
           </div>
-
-          <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2 bg-purple-500/10 rounded-lg">
-                <FileText className="w-5 h-5 text-purple-500" />
-              </div>
-              <h3 className="text-sm font-bold text-zinc-400">
-                Incidents (30d)
-              </h3>
-            </div>
-            <p className="text-3xl font-bold text-white">42</p>
-            <p className="text-xs text-zinc-500 mt-1">1.4 per shift</p>
-          </div>
-
-          <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2 bg-orange-500/10 rounded-lg">
-                <BarChart3 className="w-5 h-5 text-orange-500" />
-              </div>
-              <h3 className="text-sm font-bold text-zinc-400">Hours On Duty</h3>
-            </div>
-            <p className="text-3xl font-bold text-white">164h</p>
-            <p className="text-xs text-zinc-500 mt-1">This Month</p>
-          </div>
         </div>
 
-        {/* Shift History List */}
-        <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl overflow-hidden">
-          <div className="p-4 border-b border-zinc-800 bg-zinc-900/50">
-            <h3 className="font-bold text-white">Recent Shifts</h3>
-          </div>
-          <div className="divide-y divide-zinc-800">
-            {PAST_SHIFTS.map((shift) => (
-              <div
-                key={shift.id}
-                className="p-4 flex items-center justify-between hover:bg-zinc-900/50 transition-colors cursor-pointer group"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-full bg-zinc-950 border border-zinc-800 flex items-center justify-center">
-                    <Calendar className="w-5 h-5 text-zinc-500" />
-                  </div>
-                  <div>
-                    <p className="font-bold text-white text-sm">{shift.date}</p>
-                    <p className="text-xs text-zinc-500">
-                      {shift.hours} On Duty
-                    </p>
-                  </div>
+        {/* List */}
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="bg-zinc-900/50 border border-zinc-800 rounded-2xl overflow-hidden"
+        >
+          {PAST_SHIFTS.map((shift) => (
+            <motion.div
+              key={shift.id}
+              variants={itemVariants}
+              className="p-5 border-b border-zinc-800 last:border-0 flex items-center justify-between hover:bg-zinc-900/50 transition-colors cursor-pointer group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-10 h-10 rounded-full bg-zinc-950 border border-zinc-800 flex items-center justify-center">
+                  <Calendar className="w-5 h-5 text-zinc-500" />
                 </div>
-
-                <div className="flex items-center gap-6">
-                  <div className="text-right">
-                    <p className="text-sm font-bold text-white">
-                      {shift.incidents} Incidents
-                    </p>
-                    <p className="text-xs text-emerald-500">{shift.status}</p>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-zinc-600 group-hover:text-white transition-colors" />
+                <div>
+                  <p className="font-bold text-white text-sm">{shift.date}</p>
+                  <p className="text-xs text-zinc-500">{shift.hours} On Duty</p>
                 </div>
               </div>
-            ))}
-          </div>
-          <div className="p-3 text-center border-t border-zinc-800">
-            <button className="text-xs font-bold text-zinc-500 hover:text-white transition-colors">
-              View All History
+
+              <div className="flex items-center gap-6">
+                <div className="text-right">
+                  <p className="text-sm font-bold text-white">
+                    {shift.incidents} Incidents
+                  </p>
+                  <div className="flex items-center gap-1 justify-end mt-0.5">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                    <p className="text-xs text-emerald-500 font-bold">
+                      {shift.status}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-5 h-5 text-zinc-600 group-hover:text-white transition-colors" />
+              </div>
+            </motion.div>
+          ))}
+          <div className="p-4 bg-zinc-950/50 text-center">
+            <button className="text-xs text-zinc-500 hover:text-white font-bold transition-colors">
+              Load Older Shifts
             </button>
           </div>
-        </div>
+        </motion.div>
       </main>
     </div>
   );

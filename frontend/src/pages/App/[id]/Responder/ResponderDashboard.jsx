@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Bell,
@@ -11,9 +11,9 @@ import {
   Clock,
   CheckCircle2,
   Radio,
-  AlertTriangle,
   ChevronRight,
   Phone,
+  AlertTriangle,
 } from "lucide-react";
 import ResponderSidebar from "../../../../components/Responder/ResponderSidebar";
 
@@ -40,33 +40,10 @@ const SYSTEM_ALERTS = [
 ];
 
 export default function ResponderDashboard() {
-  const [status, setStatus] = useState("Available"); // Available | Busy | En Route | On Scene
+  const { id } = useParams(); // Get Center ID
+  const [status, setStatus] = useState("Available");
   const [assignments, setAssignments] = useState(INITIAL_ASSIGNMENTS);
-  const [alerts, setAlerts] = useState(SYSTEM_ALERTS);
-
-  // SIMULATION: Receive new assignment after 5 seconds
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const newAssign = {
-        id: "INC-305",
-        type: "Medical",
-        priority: "High",
-        location: "124 Park Ave",
-        time: "Just now",
-        status: "Dispatched",
-        distance: "1.2 km",
-        isNew: true,
-      };
-      setAssignments((prev) => [newAssign, ...prev]);
-      // Play sound sound effect here in real app
-    }, 5000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const handleStatusChange = (newStatus) => {
-    setStatus(newStatus);
-    // In real app: Emit websocket event 'responder_status_updated'
-  };
+  const [alerts] = useState(SYSTEM_ALERTS);
 
   const getStatusColor = (s) => {
     switch (s) {
@@ -109,7 +86,7 @@ export default function ResponderDashboard() {
             </h1>
             <p className="text-zinc-500 text-sm">
               Unit P-104 • Shift A •{" "}
-              <span className="text-emerald-500">Online</span>
+              <span className="text-emerald-500 font-bold">Online</span>
             </p>
           </div>
           <button className="bg-zinc-900 border border-zinc-800 p-3 rounded-full hover:bg-zinc-800 transition-colors relative">
@@ -123,7 +100,7 @@ export default function ResponderDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* LEFT COLUMN: Status & Alerts */}
           <div className="space-y-6">
-            {/* 1. Status Panel */}
+            {/* Status Panel */}
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
               <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-4">
                 Current Status
@@ -142,7 +119,7 @@ export default function ResponderDashboard() {
                 {["Available", "En Route", "On Scene", "Busy"].map((s) => (
                   <button
                     key={s}
-                    onClick={() => handleStatusChange(s)}
+                    onClick={() => setStatus(s)}
                     className={`py-3 px-4 rounded-xl text-sm font-bold transition-all border ${
                       status === s
                         ? `${getStatusColor(s)} text-white border-transparent`
@@ -155,7 +132,7 @@ export default function ResponderDashboard() {
               </div>
             </div>
 
-            {/* 4. System Messages */}
+            {/* System Alerts */}
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
               <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-4">
                 Dispatch Alerts
@@ -179,11 +156,11 @@ export default function ResponderDashboard() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Assigned Incidents (Spans 2 cols) */}
+          {/* RIGHT COLUMN: Active Assignments */}
           <div className="lg:col-span-2 space-y-6">
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <Radio className="w-5 h-5 text-red-500 animate-pulse" />
-              Active Assignments
+              <Radio className="w-5 h-5 text-red-500 animate-pulse" /> Active
+              Assignments
             </h2>
 
             <AnimatePresence>
@@ -193,24 +170,12 @@ export default function ResponderDashboard() {
                     key={inc.id}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className={`bg-zinc-900 border rounded-2xl p-6 relative overflow-hidden group transition-all ${
-                      inc.isNew
-                        ? "border-blue-500 shadow-lg shadow-blue-500/10"
-                        : "border-zinc-800 hover:border-zinc-700"
-                    }`}
+                    className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 relative overflow-hidden group hover:border-zinc-700 transition-all"
                   >
-                    {inc.isNew && (
-                      <div className="absolute top-0 right-0 bg-blue-600 text-white text-[10px] font-bold px-3 py-1 rounded-bl-xl">
-                        NEW ASSIGNMENT
-                      </div>
-                    )}
-
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                       {/* Incident Info */}
                       <div className="flex items-start gap-4">
-                        <div
-                          className={`p-3 rounded-xl bg-zinc-950 border border-zinc-800 shrink-0`}
-                        >
+                        <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 shrink-0">
                           {getTypeIcon(inc.type)}
                         </div>
                         <div>
@@ -222,15 +187,14 @@ export default function ResponderDashboard() {
                               {inc.id}
                             </span>
                           </div>
-
                           <div className="flex flex-col gap-1">
                             <div className="flex items-center gap-2 text-zinc-300">
-                              <MapPin className="w-4 h-4 text-zinc-500" />
+                              <MapPin className="w-4 h-4 text-zinc-500" />{" "}
                               {inc.location}
                             </div>
                             <div className="flex items-center gap-2 text-sm text-zinc-500">
-                              <Navigation className="w-3 h-3" />
-                              {inc.distance} away • Priority:{" "}
+                              <Navigation className="w-3 h-3" /> {inc.distance}{" "}
+                              away • Priority:{" "}
                               <span className="text-red-400 font-bold">
                                 {inc.priority}
                               </span>
@@ -242,15 +206,13 @@ export default function ResponderDashboard() {
                       {/* Actions */}
                       <div className="flex flex-col sm:flex-row gap-3 min-w-[200px]">
                         <button className="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-3 px-4 rounded-xl font-bold text-sm shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2 transition-all">
-                          <Navigation className="w-4 h-4" />
-                          Start GPS
+                          <Navigation className="w-4 h-4" /> Start GPS
                         </button>
                         <Link
-                          to={`/responder/incident/${inc.id}`}
+                          to={`/app/${id}/responder/incident/${inc.id}`}
                           className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-white py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all"
                         >
-                          Details
-                          <ChevronRight className="w-4 h-4" />
+                          Details <ChevronRight className="w-4 h-4" />
                         </Link>
                       </div>
                     </div>

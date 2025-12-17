@@ -18,9 +18,11 @@ import {
   X,
   Plus,
   Check,
+  Search, // Added for the assignment modal
 } from "lucide-react";
 import DispatcherSidebar from "../../../../components/Dispatcher/DispatcherSidebar";
 
+// --- Mock Data ---
 const MOCK_DATA = {
   id: "INC-302",
   type: "Fire",
@@ -43,12 +45,12 @@ const MOCK_DATA = {
 };
 
 const AVAILABLE_FLEET = [
-  { id: "P-20", type: "Police Patrol", status: "Available" },
-  { id: "P-22", type: "Police Patrol", status: "Available" },
+  { id: "P-20", type: "Patrol", status: "Available" },
+  { id: "P-22", type: "Patrol", status: "Available" },
   { id: "A-01", type: "Ambulance", status: "Available" },
   { id: "A-05", type: "Ambulance", status: "Busy" },
-  { id: "F-99", type: "Hazmat Unit", status: "Available" },
-  { id: "C-01", type: "Chief Vehicle", status: "Available" },
+  { id: "F-99", type: "Hazmat", status: "Available" },
+  { id: "K-9", type: "K9 Unit", status: "Available" },
 ];
 
 const STATUS_FLOW = [
@@ -63,28 +65,21 @@ export default function IncidentManagementPage() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  // State
+  // --- Main State ---
   const [incident, setIncident] = useState(MOCK_DATA);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [noteInput, setNoteInput] = useState("");
-
-  // Resource Assignment State
-  const [showAssignModal, setShowAssignModal] = useState(false);
-  const [selectedFleetIds, setSelectedFleetIds] = useState([]);
-
-  // Temporary state for the edit form
   const [formData, setFormData] = useState({ ...MOCK_DATA });
 
-  // --- ACTIONS ---
+  // --- Assignment Modal State ---
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [selectedFleetIds, setSelectedFleetIds] = useState([]);
+  const [searchTerm, setSearchTerm] = useState(""); // Search for units inside modal
 
-  // 1. Enter Edit Mode
-  const handleEditClick = () => {
-    setFormData({ ...incident });
-    setIsEditing(true);
-  };
+  // --- Actions ---
 
-  // 2. Save Changes (Update)
+  // Save Incident Details
   const handleSaveChanges = () => {
     setIncident({
       ...formData,
@@ -100,14 +95,14 @@ export default function IncidentManagementPage() {
     setIsEditing(false);
   };
 
-  // 3. Delete Incident
+  // Delete Incident
   const handleDelete = () => {
     if (window.confirm("Delete this incident permanently?")) {
-      navigate("/dispatcher/incidents");
+      navigate(`/app/${id}/dispatcher/incidents`);
     }
   };
 
-  // 4. Status Update
+  // Move Lifecycle Status
   const handleStatusUpdate = (newStatus) => {
     setLoading(true);
     setTimeout(() => {
@@ -127,31 +122,24 @@ export default function IncidentManagementPage() {
     }, 500);
   };
 
-  // 5. Open Assignment Modal
-  const openAssignModal = () => {
-    setSelectedFleetIds([]); // Reset selection
-    setShowAssignModal(true);
-  };
-
-  // 6. Confirm Assignment
+  // Dispatch Units (Merged Logic)
   const handleConfirmAssignment = () => {
     if (selectedFleetIds.length === 0) return;
 
-    const newResources = AVAILABLE_FLEET.filter((unit) =>
-      selectedFleetIds.includes(unit.id)
-    ).map((unit) => ({
-      ...unit,
-      status: "Dispatched", // Auto-set status to dispatched upon assignment
-    }));
+    // Find unit objects
+    const newResources = AVAILABLE_FLEET.filter((u) =>
+      selectedFleetIds.includes(u.id)
+    ).map((u) => ({ ...u, status: "Dispatched" }));
 
     setIncident((prev) => ({
       ...prev,
       assignedResources: [...prev.assignedResources, ...newResources],
-      status: "Dispatched", // Auto-update incident status if needed
+      // Auto-update status to dispatched if it's new
+      status: prev.status === "Received" ? "Dispatched" : prev.status,
       timeline: [
         {
           time: getCurrentTime(),
-          action: `Assigned ${newResources.length} new unit(s): ${newResources
+          action: `Dispatched units: ${newResources
             .map((u) => u.id)
             .join(", ")}`,
           user: "Dispatcher JD",
@@ -160,19 +148,12 @@ export default function IncidentManagementPage() {
       ],
     }));
 
+    // Reset Modal
     setShowAssignModal(false);
+    setSelectedFleetIds([]);
+    setSearchTerm("");
   };
 
-  // 7. Toggle Unit Selection
-  const toggleUnitSelection = (unitId) => {
-    setSelectedFleetIds((prev) =>
-      prev.includes(unitId)
-        ? prev.filter((id) => id !== unitId)
-        : [...prev, unitId]
-    );
-  };
-
-  // 8. Add Note
   const handleAddNote = () => {
     if (!noteInput.trim()) return;
     setIncident((prev) => ({
@@ -189,35 +170,49 @@ export default function IncidentManagementPage() {
     setNoteInput("");
   };
 
-  // Helper
+  // Helper Functions
   const getCurrentTime = () =>
     new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-  // Styles
+  // Filter units for the modal
+  const filteredUnits = AVAILABLE_FLEET.filter(
+    (unit) =>
+      !incident.assignedResources.find((r) => r.id === unit.id) && // Hide already assigned
+      (unit.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        unit.type.toLowerCase().includes(searchTerm.toLowerCase()))
+  );
+
   const getStatusColor = (s) => {
-    if (s === "Resolved") return "bg-emerald-500";
-    if (s === "On Scene") return "bg-purple-500";
-    if (s === "En Route") return "bg-orange-500";
-    if (s === "Dispatched") return "bg-blue-500";
-    return "bg-zinc-500";
+    switch (s) {
+      case "Resolved":
+        return "bg-emerald-500";
+      case "On Scene":
+        return "bg-purple-500";
+      case "En Route":
+        return "bg-orange-500";
+      case "Dispatched":
+        return "bg-blue-500";
+      default:
+        return "bg-zinc-500";
+    }
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 font-sans text-zinc-200 flex relative">
+    <div className="min-h-screen bg-zinc-950 font-sans text-zinc-200 flex">
       <DispatcherSidebar />
 
       <main className="flex-1 ml-64 p-8">
         {/* Navigation */}
         <div className="mb-6">
           <Link
-            to="/dispatcher/incidents"
+            to={`/app/${id}/dispatcher/incidents`}
             className="inline-flex items-center gap-2 text-zinc-500 hover:text-white transition-colors text-sm font-medium"
           >
             <ArrowLeft className="w-4 h-4" /> Back to Incidents
           </Link>
         </div>
 
-        {/* Header */}
+        {/* Header Section */}
         <header className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 mb-8 flex justify-between items-start">
           <div>
             <div className="flex items-center gap-3 mb-2">
@@ -247,19 +242,20 @@ export default function IncidentManagementPage() {
           <div className="flex gap-2">
             <button
               onClick={handleDelete}
-              className="bg-red-500/10 hover:bg-red-500/20 text-red-500 px-4 py-2 rounded-lg font-medium text-sm border border-red-500/20 flex items-center gap-2"
+              className="bg-red-500/10 hover:bg-red-500/20 text-red-500 px-4 py-2 rounded-lg font-medium text-sm border border-red-500/20 flex items-center gap-2 transition-colors"
             >
               <Trash2 className="w-4 h-4" /> Delete
             </button>
-            <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium text-sm shadow-lg shadow-blue-900/20">
+            <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium text-sm shadow-lg shadow-blue-900/20 transition-colors">
               Live Monitor
             </button>
           </div>
         </header>
 
         <div className="grid grid-cols-12 gap-8">
-          {/* LEFT: Details & Form */}
+          {/* --- LEFT COLUMN: DETAILS & TIMELINE --- */}
           <div className="col-span-12 lg:col-span-8 space-y-8">
+            {/* Incident Details Card */}
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -268,7 +264,10 @@ export default function IncidentManagementPage() {
                 </h2>
                 {!isEditing ? (
                   <button
-                    onClick={handleEditClick}
+                    onClick={() => {
+                      setFormData({ ...incident });
+                      setIsEditing(true);
+                    }}
                     className="text-xs text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1"
                   >
                     <Edit2 className="w-3 h-3" /> Edit
@@ -292,7 +291,6 @@ export default function IncidentManagementPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-8 mb-6">
-                {/* Location Input */}
                 <div>
                   <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-2 block">
                     Location
@@ -313,8 +311,6 @@ export default function IncidentManagementPage() {
                     )}
                   </div>
                 </div>
-
-                {/* Reporter Input */}
                 <div>
                   <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-2 block">
                     Reporter
@@ -365,7 +361,6 @@ export default function IncidentManagementPage() {
                 </div>
               </div>
 
-              {/* Description Input */}
               <div className="mb-6">
                 <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-2 block">
                   Situation
@@ -385,7 +380,6 @@ export default function IncidentManagementPage() {
                 )}
               </div>
 
-              {/* Notes */}
               <div>
                 <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-2 block">
                   Internal Notes
@@ -407,7 +401,7 @@ export default function IncidentManagementPage() {
               </div>
             </div>
 
-            {/* Timeline */}
+            {/* Timeline Card */}
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
               <h2 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
                 <History className="w-5 h-5 text-zinc-500" /> Incident Timeline
@@ -431,9 +425,9 @@ export default function IncidentManagementPage() {
             </div>
           </div>
 
-          {/* RIGHT: Status & Resources */}
+          {/* --- RIGHT COLUMN: LIFECYCLE & ASSIGNMENT --- */}
           <div className="col-span-12 lg:col-span-4 space-y-8">
-            {/* Lifecycle */}
+            {/* Status Flow */}
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
               <h2 className="text-sm font-bold text-white uppercase tracking-wider mb-4">
                 Lifecycle
@@ -441,10 +435,8 @@ export default function IncidentManagementPage() {
               <div className="space-y-2">
                 {STATUS_FLOW.map((step, index) => {
                   const currentIndex = STATUS_FLOW.indexOf(incident.status);
-                  const isPast = index < currentIndex;
                   const isCurrent = index === currentIndex;
                   const isNext = index === currentIndex + 1;
-
                   return (
                     <button
                       key={step}
@@ -453,7 +445,7 @@ export default function IncidentManagementPage() {
                       className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all ${
                         isCurrent
                           ? "bg-blue-500/10 border-blue-500 text-white"
-                          : isPast
+                          : index < currentIndex
                           ? "bg-zinc-950 border-zinc-800 text-zinc-500 opacity-60"
                           : isNext
                           ? "bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-blue-500 hover:text-white"
@@ -484,18 +476,18 @@ export default function IncidentManagementPage() {
               </div>
             </div>
 
-            {/* Resources */}
+            {/* Assigned Units List */}
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-sm font-bold text-white uppercase tracking-wider">
                   Assigned Units
                 </h2>
-                <button className="text-xs text-blue-400 hover:text-white">
-                  Manage
-                </button>
+                <span className="text-xs text-zinc-500">
+                  {incident.assignedResources.length} Deployed
+                </span>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-3 mb-4">
                 {incident.assignedResources.map((res) => (
                   <div
                     key={res.id}
@@ -515,25 +507,32 @@ export default function IncidentManagementPage() {
                     </span>
                   </div>
                 ))}
-
-                <button
-                  onClick={openAssignModal}
-                  className="w-full py-3 border border-dashed border-zinc-700 rounded-xl text-zinc-500 text-sm font-medium hover:border-zinc-500 hover:text-zinc-300 transition-colors flex items-center justify-center gap-2"
-                >
-                  <Plus className="w-4 h-4" /> Assign Resource
-                </button>
               </div>
+
+              {/* Open Assignment Modal Button */}
+              <button
+                onClick={() => {
+                  setSelectedFleetIds([]);
+                  setShowAssignModal(true);
+                }}
+                className="w-full py-3 border border-dashed border-zinc-700 rounded-xl text-zinc-500 text-sm font-medium hover:border-zinc-500 hover:text-zinc-300 transition-colors flex items-center justify-center gap-2"
+              >
+                <Plus className="w-4 h-4" /> Dispatch Unit
+              </button>
             </div>
           </div>
         </div>
       </main>
 
-      {/* --- RESOURCE ASSIGNMENT MODAL --- */}
+      {/* --- RESOURCE ASSIGNMENT POPUP --- */}
       {showAssignModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="p-4 border-b border-zinc-800 flex justify-between items-center">
-              <h3 className="font-bold text-white">Select Units to Assign</h3>
+            {/* Modal Header */}
+            <div className="p-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-900/50">
+              <h3 className="font-bold text-white flex items-center gap-2">
+                <Truck className="w-5 h-5 text-blue-500" /> Dispatch Units
+              </h3>
               <button
                 onClick={() => setShowAssignModal(false)}
                 className="text-zinc-500 hover:text-white"
@@ -542,59 +541,77 @@ export default function IncidentManagementPage() {
               </button>
             </div>
 
-            <div className="p-4 max-h-[60vh] overflow-y-auto space-y-2">
-              {AVAILABLE_FLEET.filter(
-                (unit) =>
-                  !incident.assignedResources.find((r) => r.id === unit.id)
-              ).map((unit) => (
-                <div
-                  key={unit.id}
-                  onClick={() => toggleUnitSelection(unit.id)}
-                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                    selectedFleetIds.includes(unit.id)
-                      ? "bg-blue-500/10 border-blue-500"
-                      : "bg-zinc-950 border-zinc-800 hover:border-zinc-600"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-5 h-5 rounded border flex items-center justify-center ${
-                        selectedFleetIds.includes(unit.id)
-                          ? "bg-blue-500 border-blue-500"
-                          : "border-zinc-600"
-                      }`}
-                    >
-                      {selectedFleetIds.includes(unit.id) && (
-                        <Check className="w-3 h-3 text-white" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-white">{unit.id}</p>
-                      <p className="text-xs text-zinc-500">{unit.type}</p>
-                    </div>
-                  </div>
-                  <span
-                    className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
-                      unit.status === "Available"
-                        ? "bg-emerald-500/10 text-emerald-400"
-                        : "bg-amber-500/10 text-amber-400"
+            {/* Modal Search */}
+            <div className="p-4 border-b border-zinc-800">
+              <div className="flex items-center gap-2 bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+                <Search className="w-4 h-4 text-zinc-500" />
+                <input
+                  type="text"
+                  placeholder="Search units..."
+                  className="bg-transparent text-sm text-white w-full outline-none placeholder:text-zinc-600"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Modal List */}
+            <div className="p-4 max-h-[50vh] overflow-y-auto space-y-2">
+              {filteredUnits.length > 0 ? (
+                filteredUnits.map((unit) => (
+                  <div
+                    key={unit.id}
+                    onClick={() =>
+                      setSelectedFleetIds((prev) =>
+                        prev.includes(unit.id)
+                          ? prev.filter((id) => id !== unit.id)
+                          : [...prev, unit.id]
+                      )
+                    }
+                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                      selectedFleetIds.includes(unit.id)
+                        ? "bg-blue-500/10 border-blue-500"
+                        : "bg-zinc-950 border-zinc-800 hover:border-zinc-600"
                     }`}
                   >
-                    {unit.status}
-                  </span>
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-5 h-5 rounded border flex items-center justify-center ${
+                          selectedFleetIds.includes(unit.id)
+                            ? "bg-blue-500 border-blue-500"
+                            : "border-zinc-600"
+                        }`}
+                      >
+                        {selectedFleetIds.includes(unit.id) && (
+                          <Check className="w-3 h-3 text-white" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-white">
+                          {unit.id}
+                        </p>
+                        <p className="text-xs text-zinc-500">{unit.type}</p>
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
+                        unit.status === "Available"
+                          ? "bg-emerald-500/10 text-emerald-400"
+                          : "bg-amber-500/10 text-amber-400"
+                      }`}
+                    >
+                      {unit.status}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-6 text-zinc-500">
+                  <p className="text-sm">No available units found.</p>
                 </div>
-              ))}
-
-              {AVAILABLE_FLEET.filter(
-                (unit) =>
-                  !incident.assignedResources.find((r) => r.id === unit.id)
-              ).length === 0 && (
-                <p className="text-center text-zinc-500 py-4">
-                  No available units to assign.
-                </p>
               )}
             </div>
 
+            {/* Modal Footer */}
             <div className="p-4 border-t border-zinc-800 bg-zinc-900 flex justify-end gap-3">
               <button
                 onClick={() => setShowAssignModal(false)}
@@ -605,9 +622,9 @@ export default function IncidentManagementPage() {
               <button
                 onClick={handleConfirmAssignment}
                 disabled={selectedFleetIds.length === 0}
-                className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2 rounded-lg text-sm font-bold bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-900/20"
               >
-                Confirm Assignment ({selectedFleetIds.length})
+                Confirm Dispatch ({selectedFleetIds.length})
               </button>
             </div>
           </div>

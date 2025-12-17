@@ -20,12 +20,11 @@ import ReportTrack from "./pages/App/Citizen/EmergencyTrackingPage";
 import DispatcherDashboard from "./pages/App/[id]/Dispatcher/DispatcherDashboard";
 import DispatcherLiveMap from "./pages/App/[id]/Dispatcher/DispatcherLiveMap";
 import DispatcherRespondersPage from "./pages/App/[id]/Dispatcher/DispatcherRespondersPage";
-import DispatcherMessagesPage from "./pages/App/[id]/Dispatcher/Messages/DispatcherMessagesPage"; // New Message Page
+import DispatcherMessagesPage from "./pages/App/[id]/Dispatcher/Messages/DispatcherMessagesPage";
 import DispatcherLogsPage from "./pages/App/[id]/Dispatcher/DispatcherLogsPage";
 import IncidentsListPage from "./pages/App/[id]/Dispatcher/IncidentsListPage";
 import IncidentManagementPage from "./pages/App/[id]/Dispatcher/IncidentManagementPage";
-import AssignmentsListPage from "./pages/App/[id]/Dispatcher/AssignmentsListPage";
-import IncidentAssignmentPage from "./pages/App/[id]/Dispatcher/IncidentAssignmentPage";
+// REMOVED: AssignmentsListPage and IncidentAssignmentPage
 
 // --- RESPONDER IMPORTS ---
 import ResponderDashboard from "./pages/App/[id]/Responder/ResponderDashboard";
@@ -51,12 +50,12 @@ function App() {
         <Route path="/operations" element={<Operation />} />
         <Route path="/live-map" element={<LiveMap />} />
         <Route path="/login" element={<LoginPage />} />
+
         {/* --- CITIZEN ROUTES --- */}
         <Route path="/reportemergency" element={<Report />} />
         <Route path="/reporttrack/:trackingId" element={<ReportTrack />} />
-        {/* --- DISPATCHER ROUTES --- 
-            Note: We use /app/:id/... so useParams() can grab the ID 
-        */}
+
+        {/* --- DISPATCHER ROUTES --- */}
         <Route
           path="/app/:id/dispatcher/dashboard"
           element={<DispatcherDashboard />}
@@ -69,8 +68,7 @@ function App() {
         <Route
           path="/app/:id/dispatcher/messages"
           element={<DispatcherMessagesPage />}
-        />{" "}
-        {/* THE NEW MESSAGE ROUTE */}
+        />
         <Route
           path="/app/:id/dispatcher/logs"
           element={<DispatcherLogsPage />}
@@ -79,18 +77,15 @@ function App() {
           path="/app/:id/dispatcher/incidents"
           element={<IncidentsListPage />}
         />
+
+        {/* The Merged Management Page handles everything now */}
         <Route
           path="/app/:id/dispatcher/incident/:incidentId"
           element={<IncidentManagementPage />}
         />
-        <Route
-          path="/app/:id/dispatcher/assignments"
-          element={<AssignmentsListPage />}
-        />
-        <Route
-          path="/app/:id/dispatcher/assignments/:incidentId"
-          element={<IncidentAssignmentPage />}
-        />
+
+        {/* REMOVED: /assignments and /assignments/:incidentId routes */}
+
         {/* --- RESPONDER ROUTES --- */}
         <Route
           path="/app/:id/responder/dashboard"
@@ -112,6 +107,7 @@ function App() {
           path="/app/:id/responder/history"
           element={<ResponderHistoryPage />}
         />
+
         {/* --- ADMIN ROUTES --- */}
         <Route path="/app/:id/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/app/:id/admin/users" element={<AdminUserManagement />} />
@@ -128,6 +124,7 @@ function App() {
           element={<AdminServiceManagement />}
         />
         <Route path="/app/:id/admin/logs" element={<AdminLogsPage />} />
+
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
