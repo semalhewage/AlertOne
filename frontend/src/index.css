@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #020617; /* Slate-950 */
+  color: #f8fafc; /* Slate-50 */
+  overflow-x: hidden;
+}
+
+/* Custom Scrollbar for that 'Cyberpunk/Dashboard' feel */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Fix Leaflet Icons Background */
+.custom-leaflet-icon,
+.custom-vehicle-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* Custom Popup Styles */
+.leaflet-popup-content-wrapper {
+  background-color: rgba(24, 24, 27, 0.9) !important; /* Zinc-900 */
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(63, 63, 70, 0.5); /* Zinc-700 */
+  border-radius: 12px !important;
+  color: white !important;
+}
+.leaflet-popup-tip {
+  background-color: rgba(24, 24, 27, 0.9) !important;
+}
+.leaflet-container {
+  font-family: inherit !important;
+}
