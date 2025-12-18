@@ -1,133 +1,150 @@
 import React, { useState } from "react";
-import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
-import { Lock, Mail, ArrowRight, Loader2, ShieldAlert } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { Lock, Mail, Loader2, ArrowRight, ShieldCheck } from "lucide-react";
 
 export default function LoginPage() {
-  const [isLoading, setIsLoading] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({ email: "", password: "" });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleLogin = (e) => {
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+    setError("");
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setIsLoading(true);
-    setTimeout(() => setIsLoading(false), 2000);
+    setLoading(true);
+    setError("");
+
+    try {
+      // --- FIXED: Changed Port 5000 -> 3000 ---
+      const response = await fetch("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Login failed");
+      }
+
+      // Store Data
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+
+      // --- DYNAMIC REDIRECT ---
+      const userId = data.user.id;
+      const role = data.user.role.toLowerCase(); // 'admin', 'dispatcher', 'responder'
+
+      console.log(`Redirecting to: /app/${userId}/${role}/dashboard`); // Debug log
+
+      if (role === "citizen") {
+        navigate("/reportemergency");
+      } else {
+        // Redirects to /app/65a.../dispatcher/dashboard
+        navigate(`/app/${userId}/${role}/dashboard`);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-6 relative overflow-hidden font-sans text-slate-200">
-      {/* Ambient Background Effects */}
-      <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-blue-600/10 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-indigo-600/10 blur-[120px] rounded-full pointer-events-none" />
+    <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
+      {/* Background Decoration */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl" />
+        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl" />
+      </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md relative z-10"
-      >
-        <div className="bg-slate-900/50 backdrop-blur-xl border border-slate-800 rounded-2xl p-8 shadow-2xl">
-          <div className="text-center mb-8">
-            <Link to="/" className="inline-flex items-center gap-2 mb-6 group">
-              <div className="bg-blue-600 p-2 rounded-lg shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
-                <ShieldAlert className="w-6 h-6 text-white" />
-              </div>
-              <span className="text-xl font-bold text-white tracking-tight">
-                Alert<span className="text-blue-500">ONE</span>
-              </span>
-            </Link>
-            <h1 className="text-2xl font-bold text-white mb-2">Welcome back</h1>
-            <p className="text-slate-400 text-sm">
-              Enter your credentials to access the command center.
-            </p>
+      <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden relative z-10">
+        <div className="p-8 pb-0 text-center">
+          <div className="w-16 h-16 bg-zinc-800 rounded-2xl mx-auto flex items-center justify-center mb-6 shadow-lg border border-zinc-700">
+            <ShieldCheck className="w-8 h-8 text-emerald-500" />
           </div>
+          <h1 className="text-2xl font-bold text-white mb-2">Welcome Back</h1>
+          <p className="text-zinc-400 text-sm">
+            Access the Emergency Response System
+          </p>
+        </div>
 
-          <form onSubmit={handleLogin} className="space-y-5">
+        <div className="p-8">
+          {error && (
+            <div className="mb-6 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-xs font-bold text-center animate-pulse">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300 ml-1">
+              <label className="text-xs font-bold text-zinc-500 uppercase ml-1">
                 Email Address
               </label>
               <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
-                </div>
+                <Mail className="absolute left-3 top-3.5 w-5 h-5 text-zinc-600 group-focus-within:text-blue-500 transition-colors" />
                 <input
                   type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  name="email"
                   required
-                  className="w-full bg-slate-950 border border-slate-800 text-white text-sm rounded-xl block pl-10 p-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-slate-600"
-                  placeholder="agent@alertone.sys"
+                  placeholder="name@agency.com"
+                  value={formData.email}
+                  onChange={handleChange}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-3 pl-10 pr-4 text-white placeholder:text-zinc-700 outline-none focus:border-blue-500 transition-all text-sm"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300 ml-1">
+              <label className="text-xs font-bold text-zinc-500 uppercase ml-1">
                 Password
               </label>
               <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
-                </div>
+                <Lock className="absolute left-3 top-3.5 w-5 h-5 text-zinc-600 group-focus-within:text-blue-500 transition-colors" />
                 <input
                   type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  name="password"
                   required
-                  className="w-full bg-slate-950 border border-slate-800 text-white text-sm rounded-xl block pl-10 p-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-slate-600"
-                  placeholder="••••••••••••"
+                  placeholder="••••••••"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-3 pl-10 pr-4 text-white placeholder:text-zinc-700 outline-none focus:border-blue-500 transition-all text-sm"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center">
-                <input
-                  id="remember-me"
-                  type="checkbox"
-                  className="h-4 w-4 rounded bg-slate-950 border-slate-800 text-blue-600 focus:ring-offset-slate-900 focus:ring-blue-500"
-                />
-                <label
-                  htmlFor="remember-me"
-                  className="ml-2 block text-slate-400 select-none"
-                >
-                  Remember me
-                </label>
-              </div>
-              <a
-                href="#"
-                className="text-blue-500 hover:text-blue-400 font-medium"
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl transition-all shadow-lg shadow-emerald-900/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
               >
-                Forgot password?
-              </a>
+                {loading ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <>
+                    Sign In <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
             </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full flex items-center justify-center py-3 px-4 border border-transparent rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-blue-500 shadow-lg shadow-blue-600/20 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
-            >
-              {isLoading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <>
-                  Sign In
-                  <ArrowRight className="ml-2 w-4 h-4" />
-                </>
-              )}
-            </button>
           </form>
 
           <div className="mt-8 text-center">
-            <p className="text-slate-500 text-xs">
-              Protected by AlertOne Identity Guard.
-              <br />
-              Unauthorized access is monitored and reported.
-            </p>
+            <Link
+              to="/"
+              className="text-xs text-zinc-500 hover:text-white transition-colors"
+            >
+              Back to Home
+            </Link>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

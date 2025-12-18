@@ -1,98 +1,156 @@
-import React from "react";
-import Drawer from "../../Shared/Drawer";
-import { Save, RefreshCw, Power } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import {
+  X,
+  Save,
+  User,
+  Mail,
+  Shield,
+  Briefcase,
+  RefreshCw,
+  Power,
+} from "lucide-react";
 
 export default function EditUserDrawer({ isOpen, onClose, user, onSave }) {
-  if (!user) return null;
+  const [formData, setFormData] = useState(user || {});
+
+  useEffect(() => {
+    if (user) setFormData(user);
+  }, [user]);
 
   return (
-    <Drawer isOpen={isOpen} onClose={onClose} title={`Edit ${user.name}`}>
-      <div className="space-y-6">
-        {/* Profile Section */}
-        <div className="space-y-4">
-          <h3 className="text-sm font-bold text-white border-b border-zinc-800 pb-2">
-            Profile Information
-          </h3>
-          <div>
-            <label className="text-xs text-zinc-500 font-bold">
-              Display Name
-            </label>
-            <input
-              type="text"
-              defaultValue={user.name}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-white text-sm mt-1 focus:border-violet-500 outline-none"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-zinc-500 font-bold">Email</label>
-            <input
-              type="email"
-              defaultValue={user.email}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-white text-sm mt-1 focus:border-violet-500 outline-none"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-zinc-500 font-bold">Role</label>
-            <select
-              defaultValue={user.role}
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-2.5 text-white text-sm mt-1 focus:border-violet-500 outline-none"
+    <>
+      {isOpen && (
+        <div
+          onClick={onClose}
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 transition-opacity"
+        />
+      )}
+
+      <div
+        className={`fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-zinc-900 border-l border-zinc-800 shadow-2xl transform transition-transform duration-300 ease-in-out ${
+          isOpen ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
+        <div className="h-full flex flex-col">
+          {/* Header */}
+          <div className="p-6 border-b border-zinc-800 flex justify-between items-center bg-zinc-950">
+            <div>
+              <h2 className="text-xl font-bold text-white">Edit User</h2>
+              <p className="text-xs text-zinc-500 font-mono mt-1">
+                {formData.id}
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-zinc-800 rounded-full text-zinc-400 hover:text-white"
             >
-              <option>Responder</option>
-              <option>Dispatcher</option>
-              <option>Supervisor</option>
-              <option>Admin</option>
-            </select>
+              <X className="w-5 h-5" />
+            </button>
           </div>
-        </div>
 
-        {/* Security Actions */}
-        <div className="space-y-4">
-          <h3 className="text-sm font-bold text-white border-b border-zinc-800 pb-2">
-            Security & Access
-          </h3>
-
-          <button className="w-full flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-violet-500 transition-all group">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-zinc-950 rounded-lg text-zinc-400 group-hover:text-white">
-                <RefreshCw className="w-4 h-4" />
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-zinc-500 uppercase ml-1 mb-1.5 block">
+                  Name
+                </label>
+                <div className="relative">
+                  <User className="absolute left-3 top-2.5 w-4 h-4 text-zinc-600" />
+                  <input
+                    type="text"
+                    value={formData.name || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, name: e.target.value })
+                    }
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-4 py-2 text-sm text-white focus:border-violet-500 outline-none"
+                  />
+                </div>
               </div>
-              <div className="text-left">
-                <p className="text-sm font-bold text-white">Reset Password</p>
-                <p className="text-xs text-zinc-500">
-                  Send password reset email
-                </p>
+
+              <div>
+                <label className="text-xs font-bold text-zinc-500 uppercase ml-1 mb-1.5 block">
+                  Email
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-2.5 w-4 h-4 text-zinc-600" />
+                  <input
+                    type="email"
+                    value={formData.email || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, email: e.target.value })
+                    }
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-4 py-2 text-sm text-white focus:border-violet-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-zinc-500 uppercase ml-1 mb-1.5 block">
+                    Role
+                  </label>
+                  <select
+                    value={formData.role || "Responder"}
+                    onChange={(e) =>
+                      setFormData({ ...formData, role: e.target.value })
+                    }
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white focus:border-violet-500 outline-none"
+                  >
+                    <option>Responder</option>
+                    <option>Dispatcher</option>
+                    <option>Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-zinc-500 uppercase ml-1 mb-1.5 block">
+                    Dept
+                  </label>
+                  <select
+                    value={formData.dept || "Police"}
+                    onChange={(e) =>
+                      setFormData({ ...formData, dept: e.target.value })
+                    }
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white focus:border-violet-500 outline-none"
+                  >
+                    <option>Police</option>
+                    <option>Fire</option>
+                    <option>Medical</option>
+                    <option>HQ</option>
+                  </select>
+                </div>
               </div>
             </div>
-          </button>
 
-          <button className="w-full flex items-center justify-between p-3 rounded-xl bg-red-500/5 border border-red-500/20 hover:bg-red-500/10 transition-all group">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-red-500/10 rounded-lg text-red-500">
-                <Power className="w-4 h-4" />
-              </div>
-              <div className="text-left">
-                <p className="text-sm font-bold text-red-400">
-                  Deactivate Account
-                </p>
-                <p className="text-xs text-red-500/50">Prevent future logins</p>
-              </div>
+            {/* Actions */}
+            <div className="space-y-3 pt-4 border-t border-zinc-800">
+              <button className="w-full flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-violet-500 transition-colors group">
+                <span className="flex items-center gap-3 text-sm text-white font-medium">
+                  <RefreshCw className="w-4 h-4 text-zinc-500 group-hover:text-white" />{" "}
+                  Reset Password
+                </span>
+              </button>
+              <button className="w-full flex items-center justify-between p-3 rounded-xl bg-red-500/5 border border-red-500/20 hover:bg-red-500/10 transition-colors">
+                <span className="flex items-center gap-3 text-sm text-red-400 font-bold">
+                  <Power className="w-4 h-4" /> Deactivate Account
+                </span>
+              </button>
             </div>
-          </button>
-        </div>
+          </div>
 
-        {/* Save Bar */}
-        <div className="pt-6 mt-6 border-t border-zinc-800">
-          <button
-            onClick={() => {
-              onSave();
-              onClose();
-            }}
-            className="w-full py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-xl font-bold flex items-center justify-center gap-2"
-          >
-            <Save className="w-4 h-4" /> Save Changes
-          </button>
+          <div className="pt-6 mt-6 border-t border-zinc-800">
+            <button
+              onClick={() => {
+                onSave(formData); // <--- FIXED: Must pass formData here!
+                // onClose(); // Remove this if you want to wait for API success before closing
+              }}
+              className="w-full py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-xl font-bold flex items-center justify-center gap-2"
+            >
+              <Save className="w-4 h-4" /> Save Changes
+            </button>
+          </div>
         </div>
       </div>
-    </Drawer>
+    </>
   );
 }

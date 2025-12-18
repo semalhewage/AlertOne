@@ -6,6 +6,9 @@ import {
   Navigate,
 } from "react-router-dom";
 
+// --- SECURITY IMPORT ---
+import ProtectedRoute from "./components/ProtectedRoute";
+
 // --- PUBLIC IMPORTS ---
 import HomePage from "./pages/HomePage/HomePage";
 import Operation from "./pages/HomePage/Operation";
@@ -24,7 +27,6 @@ import DispatcherMessagesPage from "./pages/App/[id]/Dispatcher/Messages/Dispatc
 import DispatcherLogsPage from "./pages/App/[id]/Dispatcher/DispatcherLogsPage";
 import IncidentsListPage from "./pages/App/[id]/Dispatcher/IncidentsListPage";
 import IncidentManagementPage from "./pages/App/[id]/Dispatcher/IncidentManagementPage";
-// REMOVED: AssignmentsListPage and IncidentAssignmentPage
 
 // --- RESPONDER IMPORTS ---
 import ResponderDashboard from "./pages/App/[id]/Responder/ResponderDashboard";
@@ -51,79 +53,72 @@ function App() {
         <Route path="/live-map" element={<LiveMap />} />
         <Route path="/login" element={<LoginPage />} />
 
-        {/* --- CITIZEN ROUTES --- */}
+        {/* --- CITIZEN ROUTES (Usually Public or lightly protected) --- */}
         <Route path="/reportemergency" element={<Report />} />
         <Route path="/reporttrack/:trackingId" element={<ReportTrack />} />
 
-        {/* --- DISPATCHER ROUTES --- */}
+        {/* --- DISPATCHER ROUTES (Only 'Dispatcher' can access) --- */}
         <Route
-          path="/app/:id/dispatcher/dashboard"
-          element={<DispatcherDashboard />}
-        />
-        <Route path="/app/:id/dispatcher/map" element={<DispatcherLiveMap />} />
-        <Route
-          path="/app/:id/dispatcher/units"
-          element={<DispatcherRespondersPage />}
-        />
-        <Route
-          path="/app/:id/dispatcher/messages"
-          element={<DispatcherMessagesPage />}
-        />
-        <Route
-          path="/app/:id/dispatcher/logs"
-          element={<DispatcherLogsPage />}
-        />
-        <Route
-          path="/app/:id/dispatcher/incidents"
-          element={<IncidentsListPage />}
+          path="/app/:id/dispatcher/*"
+          element={
+            <ProtectedRoute allowedRoles={["Dispatcher"]}>
+              <Routes>
+                <Route path="dashboard" element={<DispatcherDashboard />} />
+                <Route path="map" element={<DispatcherLiveMap />} />
+                <Route path="units" element={<DispatcherRespondersPage />} />
+                <Route path="messages" element={<DispatcherMessagesPage />} />
+                <Route path="logs" element={<DispatcherLogsPage />} />
+                <Route path="incidents" element={<IncidentsListPage />} />
+                <Route
+                  path="incident/:incidentId"
+                  element={<IncidentManagementPage />}
+                />
+              </Routes>
+            </ProtectedRoute>
+          }
         />
 
-        {/* The Merged Management Page handles everything now */}
+        {/* --- RESPONDER ROUTES (Only 'Responder' can access) --- */}
         <Route
-          path="/app/:id/dispatcher/incident/:incidentId"
-          element={<IncidentManagementPage />}
+          path="/app/:id/responder/*"
+          element={
+            <ProtectedRoute allowedRoles={["Responder"]}>
+              <Routes>
+                <Route path="dashboard" element={<ResponderDashboard />} />
+                <Route
+                  path="incidents"
+                  element={<ResponderIncidentsListPage />}
+                />
+                <Route
+                  path="incident/:incidentId"
+                  element={<ResponderIncidentPage />}
+                />
+                <Route path="profile" element={<ResponderProfilePage />} />
+                <Route path="history" element={<ResponderHistoryPage />} />
+              </Routes>
+            </ProtectedRoute>
+          }
         />
 
-        {/* REMOVED: /assignments and /assignments/:incidentId routes */}
-
-        {/* --- RESPONDER ROUTES --- */}
+        {/* --- ADMIN ROUTES (Only 'Admin' can access) --- */}
         <Route
-          path="/app/:id/responder/dashboard"
-          element={<ResponderDashboard />}
+          path="/app/:id/admin/*"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Routes>
+                <Route path="dashboard" element={<AdminDashboard />} />
+                <Route path="users" element={<AdminUserManagement />} />
+                <Route path="vehicles" element={<AdminVehicleManagement />} />
+                <Route
+                  path="responders"
+                  element={<AdminResponderManagement />}
+                />
+                <Route path="services" element={<AdminServiceManagement />} />
+                <Route path="logs" element={<AdminLogsPage />} />
+              </Routes>
+            </ProtectedRoute>
+          }
         />
-        <Route
-          path="/app/:id/responder/incidents"
-          element={<ResponderIncidentsListPage />}
-        />
-        <Route
-          path="/app/:id/responder/incident/:incidentId"
-          element={<ResponderIncidentPage />}
-        />
-        <Route
-          path="/app/:id/responder/profile"
-          element={<ResponderProfilePage />}
-        />
-        <Route
-          path="/app/:id/responder/history"
-          element={<ResponderHistoryPage />}
-        />
-
-        {/* --- ADMIN ROUTES --- */}
-        <Route path="/app/:id/admin/dashboard" element={<AdminDashboard />} />
-        <Route path="/app/:id/admin/users" element={<AdminUserManagement />} />
-        <Route
-          path="/app/:id/admin/vehicles"
-          element={<AdminVehicleManagement />}
-        />
-        <Route
-          path="/app/:id/admin/responders"
-          element={<AdminResponderManagement />}
-        />
-        <Route
-          path="/app/:id/admin/services"
-          element={<AdminServiceManagement />}
-        />
-        <Route path="/app/:id/admin/logs" element={<AdminLogsPage />} />
 
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />

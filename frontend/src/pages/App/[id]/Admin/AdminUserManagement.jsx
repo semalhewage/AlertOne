@@ -1,90 +1,96 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react"; // Import useEffect
 import {
   Users,
-  MoreHorizontal,
   Plus,
   Shield,
   Flame,
   Activity,
   Search,
-  Filter,
   Edit,
   Power,
+  Loader2, // Import a loading icon
 } from "lucide-react";
 import AdminSidebar from "../../../../components/Admin/AdminSidebar";
 
-// Import the Modals & Drawers we created
+// Modals
 import CreateUserModal from "../../../../components/Admin/Modals/CreateUserModal";
 import EditUserDrawer from "../../../../components/Admin/Modals/EditUserDrawer";
 import DeactivateUserModal from "../../../../components/Admin/Modals/DeactivateUserModal";
 
-// Mock Data
-const INITIAL_USERS = [
-  {
-    id: "USR-001",
-    name: "Sgt. John Miller",
-    email: "john.m@police.gov",
-    role: "Responder",
-    dept: "Police",
-    status: "Active",
-  },
-  {
-    id: "USR-002",
-    name: "Sarah Connor",
-    email: "sarah.c@dispatch.hq",
-    role: "Dispatcher",
-    dept: "HQ",
-    status: "Active",
-  },
-  {
-    id: "USR-003",
-    name: "Mike Ross",
-    email: "mike.r@fire.dept",
-    role: "Responder",
-    dept: "Fire",
-    status: "Disabled",
-  },
-  {
-    id: "USR-004",
-    name: "Admin Sys",
-    email: "root@admin.gov",
-    role: "Admin",
-    dept: "IT",
-    status: "Active",
-  },
-];
-
 export default function AdminUserManagement() {
-  const [users, setUsers] = useState(INITIAL_USERS);
+  // 1. Initialize with EMPTY array (No mock data)
+  const [users, setUsers] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isLoading, setIsLoading] = useState(true); // Loading state
 
   // Modal States
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState(null); // If not null, Drawer is open
-  const [deactivatingUser, setDeactivatingUser] = useState(null); // If not null, Warning Modal is open
+  const [editingUser, setEditingUser] = useState(null);
+  const [deactivatingUser, setDeactivatingUser] = useState(null);
 
-  // --- HANDLERS ---
+  // --- FETCH USERS FROM DB ---
+  const fetchUsers = async () => {
+    try {
+      setIsLoading(true);
+      const response = await fetch("http://localhost:3000/api/auth/users");
+      const data = await response.json();
 
-  // 1. Create User
-  const handleCreateUser = (newUser) => {
-    const userWithId = {
-      ...newUser,
-      id: `USR-${Math.floor(Math.random() * 1000)}`,
-      status: "Active",
-      dept: "General", // Default for now
-    };
-    setUsers([userWithId, ...users]);
-    setIsCreateOpen(false);
+      if (response.ok) {
+        // Map DB data to UI format if needed (e.g., _id to id)
+        const formattedUsers = data.map((u) => ({
+          ...u,
+          id: u._id, // Ensure we use _id from MongoDB
+          status: "Active", // Default status if not in DB
+        }));
+        setUsers(formattedUsers);
+      } else {
+        console.error("Failed to fetch users");
+      }
+    } catch (error) {
+      console.error("Error connecting to server:", error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  // 2. Update User (Mock)
-  const handleUpdateUser = () => {
-    // In a real app, you'd pull the form data from the drawer here
-    alert("User details updated successfully!");
+  // Run this when the page loads
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  // --- 1. CREATE USER ---
+  const handleCreateUser = async (newUser) => {
+    try {
+      const response = await fetch("http://localhost:3000/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newUser),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        // Refresh the list from the server to ensure we have the exact DB state
+        fetchUsers();
+        setIsCreateOpen(false);
+        alert(`User created successfully!`);
+      } else {
+        alert("Failed to create user: " + data.message);
+      }
+    } catch (error) {
+      alert("Server connection failed.");
+    }
+  };
+
+  // --- 2. UPDATE USER (Placeholder) ---
+  const handleUpdateUser = (updatedData) => {
+    setUsers(
+      users.map((u) => (u.id === updatedData.id ? { ...u, ...updatedData } : u))
+    );
     setEditingUser(null);
   };
 
-  // 3. Deactivate User
+  // --- 3. DEACTIVATE USER ---
   const handleDeactivateConfirm = () => {
     setUsers(
       users.map((u) =>
@@ -94,7 +100,7 @@ export default function AdminUserManagement() {
     setDeactivatingUser(null);
   };
 
-  // Filter Logic
+  // --- HELPERS ---
   const filteredUsers = users.filter(
     (u) =>
       u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -102,7 +108,7 @@ export default function AdminUserManagement() {
       u.role.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const getRoleBadge = (role, dept) => {
+  const getRoleBadge = (role) => {
     if (role === "Admin")
       return (
         <span className="bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-1 rounded text-xs font-bold flex items-center gap-1 w-fit">
@@ -115,16 +121,8 @@ export default function AdminUserManagement() {
           <Activity className="w-3 h-3" /> Dispatch
         </span>
       );
-
-    // Responders
-    const color =
-      dept === "Fire"
-        ? "text-red-400 border-red-500/20 bg-red-500/10"
-        : "text-emerald-400 border-emerald-500/20 bg-emerald-500/10";
     return (
-      <span
-        className={`${color} border px-2 py-1 rounded text-xs font-bold flex items-center gap-1 w-fit`}
-      >
+      <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-1 rounded text-xs font-bold flex items-center gap-1 w-fit">
         <Flame className="w-3 h-3" /> {role}
       </span>
     );
@@ -133,141 +131,124 @@ export default function AdminUserManagement() {
   return (
     <div className="min-h-screen bg-zinc-950 font-sans text-zinc-200 flex">
       <AdminSidebar />
-
       <main className="flex-1 ml-64 p-8">
-        {/* Header & Toolbar */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">User Management</h1>
             <p className="text-zinc-500 text-sm">
-              Manage access, roles, and system security.
+              Manage system access and roles.
             </p>
           </div>
-
-          <div className="flex gap-3 w-full md:w-auto">
-            <div className="relative flex-1 md:w-64">
+          <div className="flex gap-3">
+            <div className="relative w-64">
               <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-500" />
               <input
                 type="text"
                 placeholder="Search users..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500 transition-colors"
+                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-10 pr-4 py-2 text-sm text-white focus:outline-none focus:border-violet-500"
               />
             </div>
             <button
               onClick={() => setIsCreateOpen(true)}
-              className="bg-violet-600 hover:bg-violet-500 text-white px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-violet-900/20 transition-all"
+              className="bg-violet-600 hover:bg-violet-500 text-white px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-violet-900/20"
             >
-              <Plus className="w-4 h-4" />{" "}
-              <span className="hidden md:inline">Add User</span>
+              <Plus className="w-4 h-4" /> Add User
             </button>
           </div>
         </div>
 
-        {/* Users Table */}
+        {/* Table */}
         <div className="bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-zinc-900/50 text-zinc-500 font-bold uppercase text-xs border-b border-zinc-800">
-              <tr>
-                <th className="p-4">User Identity</th>
-                <th className="p-4">Role & Dept</th>
-                <th className="p-4">Status</th>
-                <th className="p-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/50">
-              {filteredUsers.map((user) => (
-                <tr
-                  key={user.id}
-                  className="hover:bg-zinc-800/30 transition-colors group"
-                >
-                  <td className="p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xs font-bold text-zinc-400 group-hover:text-white group-hover:border-zinc-600 transition-colors">
-                        {user.name.charAt(0)}
+          {isLoading ? (
+            <div className="p-12 flex justify-center text-zinc-500">
+              <Loader2 className="w-8 h-8 animate-spin" />
+            </div>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="bg-zinc-900/50 text-zinc-500 font-bold uppercase text-xs border-b border-zinc-800">
+                <tr>
+                  <th className="p-4">User Identity</th>
+                  <th className="p-4">Role & Dept</th>
+                  <th className="p-4">Status</th>
+                  <th className="p-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/50">
+                {filteredUsers.map((user) => (
+                  <tr
+                    key={user.id}
+                    className="hover:bg-zinc-800/30 transition-colors group"
+                  >
+                    <td className="p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xs font-bold text-zinc-400 group-hover:text-white group-hover:border-zinc-600 transition-colors">
+                          {user.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="font-bold text-white">{user.name}</p>
+                          <p className="text-xs text-zinc-500 font-mono">
+                            {user.email}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-bold text-white">{user.name}</p>
-                        <p className="text-xs text-zinc-500 font-mono">
-                          {user.email}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="p-4">{getRoleBadge(user.role, user.dept)}</td>
-                  <td className="p-4">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                        user.status === "Active"
-                          ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-                          : "bg-zinc-800 text-zinc-500 border-zinc-700"
-                      }`}
-                    >
-                      {user.status}
-                    </span>
-                  </td>
-                  <td className="p-4 text-right">
-                    <div className="flex justify-end gap-2 opacity-60 group-hover:opacity-100 transition-opacity">
-                      <button
-                        onClick={() => setEditingUser(user)}
-                        className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-colors"
-                        title="Edit Details"
+                    </td>
+                    <td className="p-4">{getRoleBadge(user.role)}</td>
+                    <td className="p-4">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                          user.status === "Active"
+                            ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                            : "bg-zinc-800 text-zinc-500 border-zinc-700"
+                        }`}
                       >
-                        <Edit className="w-4 h-4" />
-                      </button>
-
-                      {user.status === "Active" ? (
+                        {user.status || "Active"}
+                      </span>
+                    </td>
+                    <td className="p-4 text-right">
+                      <div className="flex justify-end gap-2 opacity-60 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => setEditingUser(user)}
+                          className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => setDeactivatingUser(user)}
-                          className="p-2 hover:bg-red-500/10 rounded-lg text-zinc-400 hover:text-red-500 transition-colors"
-                          title="Deactivate Account"
+                          className="p-2 hover:bg-red-500/10 rounded-lg text-zinc-400 hover:text-red-500"
                         >
                           <Power className="w-4 h-4" />
                         </button>
-                      ) : (
-                        <button
-                          onClick={() => handleDeactivateConfirm()} // Re-activate logic (simplified)
-                          className="p-2 hover:bg-emerald-500/10 rounded-lg text-zinc-400 hover:text-emerald-500 transition-colors"
-                          title="Reactivate Account"
-                        >
-                          <Power className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {filteredUsers.length === 0 && (
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {!isLoading && filteredUsers.length === 0 && (
             <div className="p-12 text-center text-zinc-500">
               <Users className="w-12 h-12 mx-auto mb-3 opacity-20" />
-              <p>No users found matching "{searchTerm}"</p>
+              <p>No users found in database.</p>
             </div>
           )}
         </div>
       </main>
 
-      {/* --- MODALS & DRAWERS --- */}
-
-      {/* 1. Create User Modal */}
+      {/* Modals remain the same */}
       <CreateUserModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         onCreate={handleCreateUser}
       />
-
-      {/* 2. Edit User Drawer */}
       <EditUserDrawer
         isOpen={!!editingUser}
         onClose={() => setEditingUser(null)}
         user={editingUser}
         onSave={handleUpdateUser}
       />
-
-      {/* 3. Deactivate Warning */}
       <DeactivateUserModal
         isOpen={!!deactivatingUser}
         onClose={() => setDeactivatingUser(null)}
