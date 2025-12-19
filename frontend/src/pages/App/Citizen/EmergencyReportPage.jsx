@@ -12,9 +12,33 @@ import {
   CheckCircle2,
   Loader2,
   Navigation,
+  Map as MapIcon, // Renamed to avoid conflict
 } from "lucide-react";
 
-// Emergency Types Configuration
+// --- LEAFLET MAP IMPORTS ---
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  useMapEvents,
+  useMap,
+} from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+
+// Fix for default Leaflet marker icons in React
+import icon from "leaflet/dist/images/marker-icon.png";
+import iconShadow from "leaflet/dist/images/marker-shadow.png";
+
+let DefaultIcon = L.icon({
+  iconUrl: icon,
+  shadowUrl: iconShadow,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+});
+L.Marker.prototype.options.icon = DefaultIcon;
+
+// --- EMERGENCY TYPES ---
 const EMERGENCY_TYPES = [
   {
     id: "police",
@@ -46,14 +70,43 @@ const EMERGENCY_TYPES = [
   },
 ];
 
+// --- HELPER 1: Handle Map Clicks ---
+function LocationMarker({ setFormData }) {
+  const [position, setPosition] = useState(null);
+  const map = useMapEvents({
+    click(e) {
+      setPosition(e.latlng);
+      setFormData((prev) => ({
+        ...prev,
+        latitude: e.latlng.lat,
+        longitude: e.latlng.lng,
+        address: "Pinned Location (Map)", // Update label
+      }));
+      map.flyTo(e.latlng, map.getZoom());
+    },
+  });
+
+  return position === null ? null : <Marker position={position} />;
+}
+
+// --- HELPER 2: Update Map View when GPS is used ---
+function ChangeView({ center }) {
+  const map = useMap();
+  useEffect(() => {
+    if (center) {
+      map.flyTo(center, 15); // Zoom level 15
+    }
+  }, [center, map]);
+  return null;
+}
+
 export default function EmergencyReportPage() {
-  // Form State
-  const [step, setStep] = useState("form"); // 'form' | 'success'
+  const [step, setStep] = useState("form");
   const [loading, setLoading] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [showMap, setShowMap] = useState(false); // Toggle map visibility
 
-  // Data State
   const [formData, setFormData] = useState({
     type: null,
     description: "",
@@ -63,7 +116,7 @@ export default function EmergencyReportPage() {
     longitude: null,
   });
 
-  // 1. Handle Geolocation
+  // 1. Handle Geolocation (GPS)
   const handleGetLocation = () => {
     setLocationLoading(true);
     setError(null);
@@ -80,24 +133,23 @@ export default function EmergencyReportPage() {
           ...prev,
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
-          address: "Detected Current Location (GPS)", // In a real app, Reverse Geocode here
+          address: "Detected Current Location (GPS)",
         }));
         setLocationLoading(false);
+        setShowMap(true); // Auto open map to show user where they are
       },
       (err) => {
-        setError("Unable to retrieve location. Please enter address manually.");
+        setError("Unable to retrieve location. Please pin manually.");
         setLocationLoading(false);
       },
       { enableHighAccuracy: true }
     );
   };
 
-  // 2. Handle Submission & WebSocket
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
 
-    // Validation
     if (!formData.type) {
       setError("Please select an emergency type.");
       return;
@@ -108,31 +160,16 @@ export default function EmergencyReportPage() {
     }
 
     setLoading(true);
-
     try {
-      // SIMULATION: API Call to Create Emergency Request
-      // const response = await api.post('/emergencies', formData);
-
-      // SIMULATION: WebSocket Emit (This is where the magic happens)
-      // socket.emit('emergency_created', {
-      //   id: response.data.id,
-      //   type: formData.type,
-      //   location: { lat: formData.latitude, lng: formData.longitude },
-      //   timestamp: new Date().toISOString()
-      // });
-
-      // Simulate network delay
       await new Promise((resolve) => setTimeout(resolve, 2000));
-
       setStep("success");
     } catch (err) {
-      setError("Failed to submit report. Please call the hotline immediately.");
+      setError("Failed to submit report.");
     } finally {
       setLoading(false);
     }
   };
 
-  // Render Success View
   if (step === "success") {
     return (
       <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-6">
@@ -148,22 +185,8 @@ export default function EmergencyReportPage() {
             Help is on the way
           </h2>
           <p className="text-zinc-400 mb-6">
-            Your emergency has been reported to the nearest dispatch center.
+            Your emergency has been reported.
           </p>
-
-          <div className="bg-zinc-950 rounded-lg p-4 mb-6 border border-zinc-800 text-left">
-            <p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">
-              Tracking ID
-            </p>
-            <p className="text-xl font-mono font-bold text-white">
-              #REQ-{Math.floor(Math.random() * 9000) + 1000}
-            </p>
-            <div className="mt-2 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-              <span className="text-sm text-blue-400">Status: Received</span>
-            </div>
-          </div>
-
           <button className="w-full py-3 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl font-semibold transition-colors">
             Track Status
           </button>
@@ -172,10 +195,9 @@ export default function EmergencyReportPage() {
     );
   }
 
-  // Render Form View
   return (
     <div className="min-h-screen bg-zinc-950 font-sans text-zinc-200 pb-20">
-      {/* 1. Header */}
+      {/* Header */}
       <header className="bg-zinc-900/50 backdrop-blur-md border-b border-zinc-800 sticky top-0 z-40">
         <div className="max-w-3xl mx-auto px-6 py-4 flex justify-between items-center">
           <div className="flex items-center gap-2">
@@ -183,7 +205,7 @@ export default function EmergencyReportPage() {
             <h1 className="text-lg font-bold text-white">Report Emergency</h1>
           </div>
           <a
-            href="tel:911"
+            href="tel:119"
             className="bg-red-600/10 text-red-500 px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2 hover:bg-red-600 hover:text-white transition-colors"
           >
             <Phone className="w-4 h-4" />
@@ -194,7 +216,6 @@ export default function EmergencyReportPage() {
 
       <main className="max-w-3xl mx-auto px-6 py-8">
         <form onSubmit={handleSubmit} className="space-y-10">
-          {/* Error Message */}
           <AnimatePresence>
             {error && (
               <motion.div
@@ -209,7 +230,7 @@ export default function EmergencyReportPage() {
             )}
           </AnimatePresence>
 
-          {/* 2. Emergency Type Selection */}
+          {/* 1. Emergency Type */}
           <section>
             <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
               <span className="bg-zinc-800 w-6 h-6 rounded-full flex items-center justify-center text-xs">
@@ -237,11 +258,7 @@ export default function EmergencyReportPage() {
                   >
                     <type.icon className="w-8 h-8" />
                   </div>
-                  <h3
-                    className={`font-bold text-lg mb-1 ${
-                      formData.type === type.id ? "text-white" : "text-zinc-300"
-                    }`}
-                  >
+                  <h3 className="font-bold text-lg mb-1 text-white">
                     {type.label}
                   </h3>
                   <p className="text-xs text-zinc-500">{type.desc}</p>
@@ -250,7 +267,7 @@ export default function EmergencyReportPage() {
             </div>
           </section>
 
-          {/* 3. Location Input */}
+          {/* 2. Location Input */}
           <section>
             <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
               <span className="bg-zinc-800 w-6 h-6 rounded-full flex items-center justify-center text-xs">
@@ -259,11 +276,12 @@ export default function EmergencyReportPage() {
               Location
             </h2>
             <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-2">
+              {/* Text Input */}
               <div className="relative">
                 <MapPin className="absolute left-4 top-3.5 w-5 h-5 text-zinc-500" />
                 <input
                   type="text"
-                  placeholder="Enter address or landmark..."
+                  placeholder="Enter address or select on map..."
                   value={formData.address}
                   onChange={(e) =>
                     setFormData({ ...formData, address: e.target.value })
@@ -271,35 +289,93 @@ export default function EmergencyReportPage() {
                   className="w-full bg-transparent text-white pl-12 pr-4 py-3 rounded-lg focus:outline-none placeholder:text-zinc-600"
                 />
               </div>
+
               <div className="h-px bg-zinc-800 my-2" />
-              <button
-                type="button"
-                onClick={handleGetLocation}
-                disabled={locationLoading}
-                className="w-full flex items-center justify-center gap-2 py-3 text-sm font-medium text-blue-400 hover:bg-zinc-800 rounded-lg transition-colors"
-              >
-                {locationLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Crosshair className="w-4 h-4" />
-                )}
-                {formData.latitude
-                  ? "Location Detected (GPS Active)"
-                  : "Use My Current Location"}
-              </button>
+
+              {/* Action Buttons */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleGetLocation}
+                  disabled={locationLoading}
+                  className="flex items-center justify-center gap-2 py-3 text-sm font-medium text-blue-400 hover:bg-zinc-800 rounded-lg transition-colors"
+                >
+                  {locationLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Crosshair className="w-4 h-4" />
+                  )}
+                  Auto-Detect (GPS)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowMap(!showMap)}
+                  className="flex items-center justify-center gap-2 py-3 text-sm font-medium text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors"
+                >
+                  <MapIcon className="w-4 h-4" />
+                  {showMap ? "Hide Map" : "Select on Map"}
+                </button>
+              </div>
             </div>
+
+            {/* MAP CONTAINER */}
+            <AnimatePresence>
+              {showMap && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "300px", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="mt-4 rounded-xl overflow-hidden border border-zinc-700 relative z-0"
+                >
+                  <MapContainer
+                    center={
+                      formData.latitude
+                        ? [formData.latitude, formData.longitude]
+                        : [6.9271, 79.8612] // Default Colombo
+                    }
+                    zoom={13}
+                    style={{ height: "100%", width: "100%" }}
+                  >
+                    {/* Dark Mode Map Tiles */}
+                    <TileLayer
+                      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                      url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+                    />
+
+                    {/* Updates map view when GPS changes */}
+                    {formData.latitude && (
+                      <ChangeView
+                        center={[formData.latitude, formData.longitude]}
+                      />
+                    )}
+
+                    {/* Handles User Clicks */}
+                    <LocationMarker setFormData={setFormData} />
+                  </MapContainer>
+
+                  {/* Overlay instruction */}
+                  <div className="absolute bottom-2 left-0 right-0 text-center pointer-events-none z-[400]">
+                    <span className="bg-black/50 backdrop-blur-sm text-white text-[10px] px-3 py-1 rounded-full border border-white/10">
+                      Tap anywhere to pin location
+                    </span>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Coordinates Display */}
             {formData.latitude && (
               <div className="mt-2 text-xs text-emerald-500 flex items-center gap-1">
                 <Navigation className="w-3 h-3" />
                 <span>
-                  Coordinates locked: {formData.latitude.toFixed(4)},{" "}
-                  {formData.longitude.toFixed(4)}
+                  Locked: {formData.latitude.toFixed(6)},{" "}
+                  {formData.longitude.toFixed(6)}
                 </span>
               </div>
             )}
           </section>
 
-          {/* 4. Description */}
+          {/* 3. Details */}
           <section>
             <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
               <span className="bg-zinc-800 w-6 h-6 rounded-full flex items-center justify-center text-xs">
@@ -313,57 +389,26 @@ export default function EmergencyReportPage() {
               onChange={(e) =>
                 setFormData({ ...formData, description: e.target.value })
               }
-              placeholder="Describe the situation briefly. Are there injuries? Is there immediate danger?"
-              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-4 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all placeholder:text-zinc-600 resize-none"
+              placeholder="Describe the situation briefly..."
+              className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-4 text-white focus:border-blue-500 outline-none placeholder:text-zinc-600 resize-none"
             />
           </section>
 
-          {/* 5. Contact Info (Optional) */}
-          <section>
-            <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-              <span className="bg-zinc-800 w-6 h-6 rounded-full flex items-center justify-center text-xs">
-                4
-              </span>
-              Contact (Optional)
-            </h2>
-            <div className="relative">
-              <Phone className="absolute left-4 top-3.5 w-5 h-5 text-zinc-500" />
-              <input
-                type="tel"
-                value={formData.contact}
-                onChange={(e) =>
-                  setFormData({ ...formData, contact: e.target.value })
-                }
-                placeholder="Phone number for callbacks"
-                className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-12 pr-4 py-3 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all placeholder:text-zinc-600"
-              />
-            </div>
-          </section>
-
-          {/* 6. Submit */}
+          {/* Submit */}
           <div className="pt-4 pb-12">
             <button
               type="submit"
-              disabled={
-                loading ||
-                !formData.type ||
-                (!formData.address && !formData.latitude)
-              }
-              className="w-full bg-red-600 hover:bg-red-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white py-4 rounded-xl font-bold text-lg shadow-lg shadow-red-900/20 hover:shadow-red-600/20 transition-all flex items-center justify-center gap-3"
+              disabled={loading || !formData.type || !formData.address}
+              className="w-full bg-red-600 hover:bg-red-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white py-4 rounded-xl font-bold text-lg shadow-lg shadow-red-900/20 transition-all flex items-center justify-center gap-3"
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  Sending Request...
+                  <Loader2 className="w-5 h-5 animate-spin" /> Sending...
                 </>
               ) : (
-                "SUBMIT EMERGENCY REQUEST"
+                "SUBMIT REQUEST"
               )}
             </button>
-            <p className="text-center text-zinc-500 text-xs mt-4">
-              By submitting, you agree to share your location with emergency
-              services. False reporting is a punishable offense.
-            </p>
           </div>
         </form>
       </main>
