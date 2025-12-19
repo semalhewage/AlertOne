@@ -12,6 +12,23 @@ import {
 } from "lucide-react";
 import DispatcherSidebar from "../../../../components/Dispatcher/DispatcherSidebar";
 
+// --- MAP IMPORTS ---
+import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+
+// Fix for default Leaflet marker icons in React
+import icon from "leaflet/dist/images/marker-icon.png";
+import iconShadow from "leaflet/dist/images/marker-shadow.png";
+
+let DefaultIcon = L.icon({
+  iconUrl: icon,
+  shadowUrl: iconShadow,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+});
+L.Marker.prototype.options.icon = DefaultIcon;
+
 // --- Mock Data ---
 const INITIAL_INCIDENTS = [
   {
@@ -30,15 +47,24 @@ const INITIAL_INCIDENTS = [
     status: "Open",
     time: "10:45 AM",
   },
-  {
-    id: "INC-308",
-    type: "Police",
-    priority: "Medium",
-    location: "Central Park",
-    status: "Resolved",
-    time: "09:15 AM",
-  },
 ];
+
+// --- HELPER COMPONENT: Handles Map Clicks ---
+function LocationMarker({ setLocation }) {
+  const [position, setPosition] = useState(null);
+  useMapEvents({
+    click(e) {
+      setPosition(e.latlng);
+      // Format coordinates to 6 decimal places
+      const coordString = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(
+        6
+      )}`;
+      setLocation(coordString);
+    },
+  });
+
+  return position === null ? null : <Marker position={position} />;
+}
 
 export default function IncidentsListPage() {
   const { id } = useParams();
@@ -55,7 +81,6 @@ export default function IncidentsListPage() {
 
   const handleCreate = (e) => {
     e.preventDefault();
-    // Add logic to save to backend here
     const created = {
       id: `INC-${Math.floor(Math.random() * 1000)}`,
       ...newIncident,
@@ -69,7 +94,7 @@ export default function IncidentsListPage() {
       priority: "Medium",
       location: "",
       description: "",
-    }); // Reset
+    });
   };
 
   return (
@@ -174,7 +199,7 @@ export default function IncidentsListPage() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden"
+              className="bg-zinc-900 border border-zinc-800 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
             >
               <div className="p-6 border-b border-zinc-800 flex justify-between items-center bg-zinc-900/50">
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -188,7 +213,10 @@ export default function IncidentsListPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleCreate} className="p-6 space-y-4">
+              <form
+                onSubmit={handleCreate}
+                className="p-6 space-y-4 overflow-y-auto"
+              >
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-zinc-500 uppercase mb-1.5">
@@ -229,17 +257,41 @@ export default function IncidentsListPage() {
                   </div>
                 </div>
 
+                {/* --- MAP SECTION --- */}
                 <div>
                   <label className="block text-xs font-bold text-zinc-500 uppercase mb-1.5">
-                    Location
+                    Select Location
                   </label>
+
+                  {/* The Map Container */}
+                  <div className="h-48 w-full rounded-xl overflow-hidden border border-zinc-700 mb-2 relative z-0">
+                    <MapContainer
+                      center={[6.9271, 79.8612]} // Default center (e.g., Colombo)
+                      zoom={13}
+                      style={{ height: "100%", width: "100%" }}
+                    >
+                      {/* Dark Mode Tiles */}
+                      <TileLayer
+                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+                      />
+                      {/* Click Handler */}
+                      <LocationMarker
+                        setLocation={(loc) =>
+                          setNewIncident({ ...newIncident, location: loc })
+                        }
+                      />
+                    </MapContainer>
+                  </div>
+
+                  {/* Manual Input / Coordinate Display */}
                   <div className="relative">
                     <MapPin className="absolute left-3 top-3 w-4 h-4 text-zinc-500" />
                     <input
                       required
                       type="text"
                       className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-3 py-3 text-sm text-white focus:border-blue-500 outline-none placeholder:text-zinc-600"
-                      placeholder="Enter address or coordinates..."
+                      placeholder="Click map or type address..."
                       value={newIncident.location}
                       onChange={(e) =>
                         setNewIncident({

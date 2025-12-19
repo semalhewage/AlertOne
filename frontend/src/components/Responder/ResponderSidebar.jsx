@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom"; // 1. Added useNavigate
 import {
   LayoutDashboard,
   Clock,
@@ -8,12 +8,13 @@ import {
   LogOut,
   Siren,
   ShieldCheck,
-  MessageSquare, // Added Icon
+  MessageSquare,
 } from "lucide-react";
 
 export default function ResponderSidebar() {
   const location = useLocation();
   const { id } = useParams();
+  const navigate = useNavigate(); // 2. Initialize navigate hook
 
   const MENU_ITEMS = [
     {
@@ -30,10 +31,20 @@ export default function ResponderSidebar() {
       icon: MessageSquare,
       label: "Messages",
       path: `/app/${id}/responder/messages`,
-    }, // NEW LINK
+    },
     { icon: Clock, label: "History", path: `/app/${id}/responder/history` },
     { icon: User, label: "Profile", path: `/app/${id}/responder/profile` },
   ];
+
+  // 3. Define the logout handler
+  const handleLogout = () => {
+    // Clear auth data
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+
+    // Redirect to login page
+    navigate("/login");
+  };
 
   return (
     <aside className="w-64 bg-zinc-950 border-r border-zinc-800 flex flex-col h-screen fixed left-0 top-0 z-50">
@@ -94,7 +105,12 @@ export default function ResponderSidebar() {
             <Settings className="w-4 h-4" />
           </button>
         </div>
-        <button className="w-full mt-4 flex items-center justify-center gap-2 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 py-3 rounded-lg transition-colors">
+
+        {/* 4. Added onClick handler */}
+        <button
+          onClick={handleLogout}
+          className="w-full mt-4 flex items-center justify-center gap-2 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 py-3 rounded-lg transition-colors"
+        >
           <LogOut className="w-4 h-4" />
           Go Off Duty
         </button>

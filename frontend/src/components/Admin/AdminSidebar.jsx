@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom"; // 1. Added useNavigate
 import {
   LayoutDashboard,
   Users,
@@ -13,9 +13,9 @@ import {
 
 export default function AdminSidebar() {
   const location = useLocation();
-  const { id } = useParams(); // Get the Center ID from the URL
+  const { id } = useParams();
+  const navigate = useNavigate(); // 2. Initialize navigate hook
 
-  // Define menu items inside the component to access 'id'
   const MENU_ITEMS = [
     {
       icon: LayoutDashboard,
@@ -40,6 +40,16 @@ export default function AdminSidebar() {
     },
     { icon: FileClock, label: "Audit Logs", path: `/app/${id}/admin/logs` },
   ];
+
+  // 3. Define the logout handler
+  const handleLogout = () => {
+    // Clear your auth tokens
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+
+    // Redirect to login
+    navigate("/login");
+  };
 
   return (
     <aside className="w-64 bg-zinc-950 border-r border-zinc-800 flex flex-col h-screen fixed left-0 top-0 z-50">
@@ -79,7 +89,11 @@ export default function AdminSidebar() {
       </nav>
 
       <div className="p-4 border-t border-zinc-800">
-        <button className="w-full flex items-center justify-center gap-2 text-xs font-medium text-red-400 hover:bg-red-500/10 py-2 rounded-lg transition-colors">
+        {/* 4. Attached onClick handler */}
+        <button
+          onClick={handleLogout}
+          className="w-full flex items-center justify-center gap-2 text-xs font-medium text-red-400 hover:bg-red-500/10 py-2 rounded-lg transition-colors"
+        >
           <LogOut className="w-3 h-3" /> Sign Out
         </button>
       </div>

@@ -1,5 +1,5 @@
 import React from "react";
-import { Link, useLocation, useParams } from "react-router-dom"; // Added useParams
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom"; // 1. Added useNavigate
 import {
   LayoutDashboard,
   Siren,
@@ -10,14 +10,14 @@ import {
   Settings,
   LogOut,
   ShieldAlert,
-  MessageSquare, // Added Message Icon
+  MessageSquare,
 } from "lucide-react";
 
 export default function DispatcherSidebar() {
   const location = useLocation();
-  const { id } = useParams(); // Get the Center ID from the URL
+  const { id } = useParams();
+  const navigate = useNavigate(); // 2. Initialize navigate hook
 
-  // Define menu items inside component to use the 'id' variable
   const MENU_ITEMS = [
     {
       icon: LayoutDashboard,
@@ -29,16 +29,25 @@ export default function DispatcherSidebar() {
       label: "Incidents",
       path: `/app/${id}/dispatcher/incidents`,
     },
-
     { icon: Map, label: "Live Map", path: `/app/${id}/dispatcher/map` },
     { icon: Users, label: "Responders", path: `/app/${id}/dispatcher/units` },
     {
       icon: MessageSquare,
       label: "Messages",
       path: `/app/${id}/dispatcher/messages`,
-    }, // Added Messages Link
+    },
     { icon: History, label: "Logs", path: `/app/${id}/dispatcher/logs` },
   ];
+
+  // 3. Define the logout handler
+  const handleLogout = () => {
+    // Clear auth data (Adjust "token" to whatever key you use to store your JWT)
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+
+    // Redirect to login page
+    navigate("/login");
+  };
 
   return (
     <aside className="w-64 bg-zinc-950 border-r border-zinc-800 flex flex-col h-screen fixed left-0 top-0 z-50">
@@ -104,7 +113,12 @@ export default function DispatcherSidebar() {
             <Settings className="w-4 h-4" />
           </button>
         </div>
-        <button className="w-full mt-4 flex items-center justify-center gap-2 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 py-2 rounded-lg transition-colors">
+
+        {/* 4. Added onClick handler to the button */}
+        <button
+          onClick={handleLogout}
+          className="w-full mt-4 flex items-center justify-center gap-2 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 py-2 rounded-lg transition-colors"
+        >
           <LogOut className="w-3 h-3" />
           Sign Out
         </button>
