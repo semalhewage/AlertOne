@@ -67,6 +67,7 @@ export default function AddVehicleModal({ isOpen, onClose, onAdd }) {
               <option value="Police">Police</option>
               <option value="Fire">Fire</option>
               <option value="Medical">Medical</option>
+              <option value="Coast Guard">Coast Guard</option>
             </select>
           </div>
           <div>
@@ -79,11 +80,33 @@ export default function AddVehicleModal({ isOpen, onClose, onAdd }) {
                 setFormData({ ...formData, type: e.target.value })
               }
             >
-              <option>Patrol Car</option>
-              <option>Ambulance</option>
-              <option>Fire Engine</option>
-              <option>Ladder Truck</option>
-              <option>SUV Interceptor</option>
+              <optgroup label="Police">
+                <option>Patrol Car</option>
+                <option>Police SUV</option>
+                <option>Police Motorcycle</option>
+                <option>Police Van</option>
+                <option>Police Jeep</option>
+              </optgroup>
+              <optgroup label="Fire">
+                <option>Fire Engine</option>
+                <option>Ladder Truck</option>
+                <option>Water Tanker</option>
+                <option>Rescue Truck</option>
+                <option>Foam Tender</option>
+              </optgroup>
+              <optgroup label="Medical">
+                <option>Ambulance</option>
+                <option>ICU Ambulance</option>
+                <option>First Response Vehicle</option>
+                <option>Medical Van</option>
+              </optgroup>
+              <optgroup label="Coast Guard">
+                <option>Patrol Boat</option>
+                <option>Rescue Boat</option>
+                <option>High-Speed Interceptor</option>
+                <option>Diving Support Vessel</option>
+                <option>Coastal Response Vehicle</option>
+              </optgroup>
             </select>
           </div>
         </div>

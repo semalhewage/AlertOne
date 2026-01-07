@@ -1,5 +1,4 @@
 import React from "react";
-import { motion } from "framer-motion";
 import {
   Activity,
   Server,
@@ -52,11 +51,8 @@ export default function StatsOverview() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
       {stats.map((stat, idx) => (
-        <motion.div
+        <div
           key={idx}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: idx * 0.1 }}
           className="p-6 bg-slate-900 border border-slate-800 rounded-xl hover:border-slate-700 transition-colors"
         >
           <div className="flex justify-between items-start mb-4">
@@ -82,7 +78,7 @@ export default function StatsOverview() {
           </div>
           <h3 className="text-2xl font-bold text-white mb-1">{stat.value}</h3>
           <p className="text-sm text-slate-400">{stat.label}</p>
-        </motion.div>
+        </div>
       ))}
     </div>
   );

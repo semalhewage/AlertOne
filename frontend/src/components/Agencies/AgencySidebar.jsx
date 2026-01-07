@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Search, Shield, Truck, Siren, MapPin } from "lucide-react";
 
 const units = [
@@ -40,7 +39,7 @@ const units = [
   },
 ];
 
-// NOTICE: "export default" is required here too!
+
 export default function AgencySidebar() {
   const [filter, setFilter] = useState("All");
 
@@ -74,61 +73,55 @@ export default function AgencySidebar() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
-        <AnimatePresence>
-          {units.map((unit) => (
-            <motion.div
-              key={unit.id}
-              layout
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="p-3 bg-slate-950/50 border border-slate-800 rounded-lg hover:border-blue-500/50 cursor-pointer group transition-colors"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`p-2 rounded-md ${
-                      unit.type === "Police"
-                        ? "bg-blue-500/20 text-blue-400"
-                        : unit.type === "Fire"
-                        ? "bg-rose-500/20 text-rose-400"
-                        : "bg-emerald-500/20 text-emerald-400"
-                    }`}
-                  >
-                    {unit.type === "Police" ? (
-                      <Shield className="w-4 h-4" />
-                    ) : unit.type === "Fire" ? (
-                      <Siren className="w-4 h-4" />
-                    ) : (
-                      <Truck className="w-4 h-4" />
-                    )}
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-white text-sm">{unit.id}</h4>
-                    <span className="text-xs text-slate-500">{unit.type}</span>
-                  </div>
-                </div>
+        {units.map((unit) => (
+          <div
+            key={unit.id}
+            className="p-3 bg-slate-950/50 border border-slate-800 rounded-lg hover:border-blue-500/50 cursor-pointer group transition-colors"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-3">
                 <div
-                  className={`w-2 h-2 rounded-full ${
-                    unit.status === "Responding"
-                      ? "bg-rose-500 animate-ping"
-                      : unit.status === "Patrol"
-                      ? "bg-emerald-500"
-                      : "bg-slate-600"
+                  className={`p-2 rounded-md ${
+                    unit.type === "Police"
+                      ? "bg-blue-500/20 text-blue-400"
+                      : unit.type === "Fire"
+                      ? "bg-rose-500/20 text-rose-400"
+                      : "bg-emerald-500/20 text-emerald-400"
                   }`}
-                />
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-slate-400 mt-2 pl-1">
-                <div className="flex items-center gap-1">
-                  <MapPin className="w-3 h-3" />
-                  {unit.location}
+                >
+                  {unit.type === "Police" ? (
+                    <Shield className="w-4 h-4" />
+                  ) : unit.type === "Fire" ? (
+                    <Siren className="w-4 h-4" />
+                  ) : (
+                    <Truck className="w-4 h-4" />
+                  )}
                 </div>
-                <span>Bat: {unit.battery}</span>
+                <div>
+                  <h4 className="font-bold text-white text-sm">{unit.id}</h4>
+                  <span className="text-xs text-slate-500">{unit.type}</span>
+                </div>
               </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
+              <div
+                className={`w-2 h-2 rounded-full ${
+                  unit.status === "Responding"
+                    ? "bg-rose-500 animate-ping"
+                    : unit.status === "Patrol"
+                    ? "bg-emerald-500"
+                    : "bg-slate-600"
+                }`}
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-slate-400 mt-2 pl-1">
+              <div className="flex items-center gap-1">
+                <MapPin className="w-3 h-3" />
+                {unit.location}
+              </div>
+              <span>Bat: {unit.battery}</span>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

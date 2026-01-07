@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Lock, Mail, Loader2, ArrowRight, ShieldCheck } from "lucide-react";
+import { api } from "../../utils/api";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -19,33 +20,17 @@ export default function LoginPage() {
     setError("");
 
     try {
-      // --- FIXED: Changed Port 5000 -> 3000 ---
-      const response = await fetch("http://localhost:3000/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
+      const data = await api.auth.login(formData);
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Login failed");
-      }
-
-      // Store Data
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
 
-      // --- DYNAMIC REDIRECT ---
       const userId = data.user.id;
-      const role = data.user.role.toLowerCase(); // 'admin', 'dispatcher', 'responder'
-
-      console.log(`Redirecting to: /app/${userId}/${role}/dashboard`); // Debug log
+      const role = data.user.role.toLowerCase();
 
       if (role === "citizen") {
         navigate("/reportemergency");
       } else {
-        // Redirects to /app/65a.../dispatcher/dashboard
         navigate(`/app/${userId}/${role}/dashboard`);
       }
     } catch (err) {
@@ -57,7 +42,6 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
-      {/* Background Decoration */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl" />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl" />

@@ -1,5 +1,4 @@
 import React from "react";
-import { motion } from "framer-motion";
 import { Navigation } from "lucide-react";
 import MapPin from "./MapPin";
 

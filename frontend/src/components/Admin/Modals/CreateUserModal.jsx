@@ -14,14 +14,14 @@ export default function CreateUserModal({ isOpen, onClose, onCreate }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // If not a responder, we can optionally clear the dept or send it as is (backend should ignore it)
+    
     const finalData = {
       ...formData,
       dept: formData.role === "Responder" ? formData.dept : "N/A",
     };
     onCreate(finalData);
 
-    // Reset form
+    
     setFormData({
       name: "",
       email: "",
@@ -34,7 +34,7 @@ export default function CreateUserModal({ isOpen, onClose, onCreate }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in zoom-in duration-200">
       <div className="w-full max-w-md bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl overflow-hidden">
-        {/* Header */}
+        {}
         <div className="p-5 border-b border-zinc-800 flex justify-between items-center bg-zinc-950">
           <h3 className="font-bold text-white text-lg">Create New User</h3>
           <button
@@ -46,7 +46,7 @@ export default function CreateUserModal({ isOpen, onClose, onCreate }) {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Name */}
+          {}
           <div>
             <label className="block text-xs font-bold text-zinc-500 uppercase mb-1.5 ml-1">
               Full Name
@@ -66,7 +66,7 @@ export default function CreateUserModal({ isOpen, onClose, onCreate }) {
             </div>
           </div>
 
-          {/* Email */}
+          {}
           <div>
             <label className="block text-xs font-bold text-zinc-500 uppercase mb-1.5 ml-1">
               Email Address
@@ -86,7 +86,7 @@ export default function CreateUserModal({ isOpen, onClose, onCreate }) {
             </div>
           </div>
 
-          {/* Password */}
+          {}
           <div>
             <label className="block text-xs font-bold text-zinc-500 uppercase mb-1.5 ml-1">
               Temp Password
@@ -106,13 +106,13 @@ export default function CreateUserModal({ isOpen, onClose, onCreate }) {
             </div>
           </div>
 
-          {/* Role & Dept Grid - Conditional Layout */}
+          {}
           <div
             className={`grid gap-4 ${
               formData.role === "Responder" ? "grid-cols-2" : "grid-cols-1"
             }`}
           >
-            {/* Role Selection */}
+            {}
             <div>
               <label className="block text-xs font-bold text-zinc-500 uppercase mb-1.5 ml-1">
                 Role
@@ -133,7 +133,7 @@ export default function CreateUserModal({ isOpen, onClose, onCreate }) {
               </div>
             </div>
 
-            {/* Dept Selection - ONLY visible for Responders */}
+            {}
             {formData.role === "Responder" && (
               <div className="animate-in fade-in slide-in-from-left-2 duration-300">
                 <label className="block text-xs font-bold text-zinc-500 uppercase mb-1.5 ml-1">
@@ -158,7 +158,7 @@ export default function CreateUserModal({ isOpen, onClose, onCreate }) {
             )}
           </div>
 
-          {/* Actions */}
+          {}
           <div className="pt-4 flex gap-3">
             <button
               type="button"

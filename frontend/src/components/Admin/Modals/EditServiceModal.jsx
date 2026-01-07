@@ -2,11 +2,11 @@ import React, { useState, useEffect } from "react";
 import Modal from "../../Shared/Modal";
 
 export default function EditServiceModal({ isOpen, onClose, service, onSave }) {
-  const [formData, setFormData] = useState({ desc: "", color: "" });
+  const [formData, setFormData] = useState({ description: "", color: "" });
 
   useEffect(() => {
     if (service) {
-      setFormData({ desc: service.desc, color: service.color });
+      setFormData({ description: service.description, color: service.color });
     }
   }, [service]);
 
@@ -48,8 +48,10 @@ export default function EditServiceModal({ isOpen, onClose, service, onSave }) {
           <textarea
             rows="3"
             className="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-4 text-white text-sm focus:border-violet-500 outline-none resize-none"
-            value={formData.desc}
-            onChange={(e) => setFormData({ ...formData, desc: e.target.value })}
+            value={formData.description}
+            onChange={(e) =>
+              setFormData({ ...formData, description: e.target.value })
+            }
           />
         </div>
 

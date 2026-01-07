@@ -1,5 +1,4 @@
 import React from "react";
-import { motion } from "framer-motion";
 import { CheckCircle, XCircle, AlertCircle } from "lucide-react";
 
 const services = [
@@ -17,11 +16,8 @@ export default function ServiceStatus() {
       <h3 className="text-lg font-bold text-white mb-6">Service Status</h3>
       <div className="space-y-4">
         {services.map((service, idx) => (
-          <motion.div
+          <div
             key={idx}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: idx * 0.1 }}
             className="flex items-center justify-between p-3 rounded-lg hover:bg-slate-800/50 transition-colors"
           >
             <div className="flex items-center gap-3">
@@ -54,7 +50,7 @@ export default function ServiceStatus() {
                 {service.uptime} uptime
               </div>
             </div>
-          </motion.div>
+          </div>
         ))}
       </div>
     </div>

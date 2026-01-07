@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { api } from "../../../../utils/api";
+import socketService from "../../../../utils/socket";
 import {
   ArrowLeft,
   MapPin,
@@ -10,382 +11,365 @@ import {
   Activity,
   Clock,
   CheckCircle2,
-  Send,
-  Truck,
   AlertTriangle,
-  Siren,
-  Radio,
+  Phone,
+  Loader2,
+  User,
+  Anchor,
 } from "lucide-react";
 import ResponderSidebar from "../../../../components/Responder/ResponderSidebar";
 
-// --- Mock Data ---
-const MOCK_INCIDENT = {
-  id: "INC-302",
-  type: "Fire",
-  priority: "Critical",
-  status: "Dispatched",
-  time: "10:23 AM",
-  location: "Grand Hotel, 45 Queen St",
-  lat: 40.7128,
-  lng: -74.006,
-  description:
-    "Report of smoke on the 4th floor. Fire alarm active. Possible entrapment in Room 402.",
-  dispatcherNotes:
-    "Building manager is waiting at the main entrance. Master keys available.",
-  team: [
-    { id: "F-10", type: "Engine", status: "En Route" },
-    { id: "F-12", type: "Ladder", status: "Dispatched" },
-    { id: "A-42", type: "Ambulance", status: "On Scene" },
-  ],
-  chat: [
-    {
-      id: 1,
-      sender: "Dispatcher",
-      msg: "Be advised, heavy traffic on Main St.",
-      time: "10:24 AM",
-    },
-    {
-      id: 2,
-      sender: "You",
-      msg: "Copy, taking alternate route via 5th Ave.",
-      time: "10:25 AM",
-    },
-  ],
-};
-
-// --- Animations ---
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: { opacity: 1, y: 0 },
-};
-
 export default function ResponderIncidentPage() {
-  const { id } = useParams();
-  const [incident] = useState(MOCK_INCIDENT);
-  const [status, setStatus] = useState("Dispatched");
-  const [messages, setMessages] = useState(MOCK_INCIDENT.chat);
-  const [newMessage, setNewMessage] = useState("");
-  const chatEndRef = useRef(null);
+  const { id, incidentId } = useParams();
+  const [incident, setIncident] = useState(null);
+  const [currentStatus, setCurrentStatus] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    fetchIncident();
+    const socket = socketService.connect(id);
 
-  const handleStatusUpdate = (newStatus) => {
-    setStatus(newStatus);
-    const sysMsg = {
-      id: Date.now(),
-      sender: "System",
-      msg: `Status updated to: ${newStatus.toUpperCase()}`,
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
+    socket.on("incident-updated", handleIncidentUpdate);
+
+    return () => {
+      socket.off("incident-updated", handleIncidentUpdate);
     };
-    setMessages((prev) => [...prev, sysMsg]);
+  }, [incidentId, id]);
+
+  const fetchIncident = async () => {
+    try {
+      setIsLoading(true);
+      const data = await api.incidents.getById(incidentId);
+      setIncident(data);
+      setCurrentStatus(data.status);
+    } catch (error) {
+      console.error("Failed to fetch incident:", error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleSendMessage = (e) => {
-    e.preventDefault();
-    if (!newMessage.trim()) return;
+  const handleIncidentUpdate = (data) => {
+    if (data._id === incidentId || data.id === incidentId) {
+      fetchIncident();
+    }
+  };
 
-    const msg = {
-      id: Date.now(),
-      sender: "You",
-      msg: newMessage,
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    };
+  const handleStatusUpdate = async (newStatus) => {
+    if (isUpdating) return;
 
-    setMessages((prev) => [...prev, msg]);
-    setNewMessage("");
+    setIsUpdating(true);
+    try {
+      
+      await api.incidents.update(incidentId, { status: newStatus });
+      setCurrentStatus(newStatus);
+
+      
+      const userStr = localStorage.getItem("user");
+      if (userStr) {
+        const user = JSON.parse(userStr);
+        const allResponders = await api.responders.getAll();
+        
+        const myResponder = allResponders.find(
+          (r) =>
+            String(r.userId?._id || r.userId) === String(user.id || user._id)
+        );
+
+        if (myResponder) {
+          let responderStatus = newStatus;
+
+          
+          if (newStatus === "Dispatched") responderStatus = "Deployed";
+          if (newStatus === "Resolved") responderStatus = "Available";
+          
+
+          await api.responders.update(myResponder._id, {
+            status: responderStatus,
+          });
+        }
+      }
+
+      await fetchIncident();
+    } catch (error) {
+      console.error("Status update error:", error);
+      alert("Failed to update status: " + error.message);
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
   const openMaps = () => {
-    window.open(
-      `https://www.google.com/maps/search/?api=1&query=${incident.lat},${incident.lng}`,
-      "_blank"
-    );
+    if (!incident?.location?.coordinates) return;
+    const { lat, lng } = incident.location.coordinates;
+    const url = `https://www.google.com/maps?q=${lat},${lng}`;
+    window.open(url, "_blank");
   };
+
+  const getTypeIcon = (type) => {
+    switch (type) {
+      case "Fire":
+        return <Flame className="w-6 h-6 text-red-400" />;
+      case "Police":
+        return <Shield className="w-6 h-6 text-indigo-400" />;
+      case "Medical":
+        return <Activity className="w-6 h-6 text-emerald-400" />;
+      case "Coast Guard":
+        return <Anchor className="w-6 h-6 text-cyan-400" />;
+      default:
+        return <AlertTriangle className="w-6 h-6 text-orange-400" />;
+    }
+  };
+
+  const getPriorityColor = (priority) => {
+    switch (priority) {
+      case "Critical":
+        return "bg-red-500/10 text-red-400 border-red-500/20";
+      case "High":
+        return "bg-orange-500/10 text-orange-400 border-orange-500/20";
+      case "Medium":
+        return "bg-yellow-500/10 text-yellow-400 border-yellow-500/20";
+      default:
+        return "bg-blue-500/10 text-blue-400 border-blue-500/20";
+    }
+  };
+
+  const formatTime = (timestamp) => {
+    return new Date(timestamp).toLocaleString();
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex">
+        <ResponderSidebar />
+        <main className="flex-1 ml-64">
+          <div className="p-12 flex items-center justify-center text-zinc-500">
+            <Loader2 className="w-8 h-8 animate-spin" />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!incident) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex">
+        <ResponderSidebar />
+        <main className="flex-1 ml-64">
+          <div className="p-12 text-center text-zinc-500">
+            Incident not found
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-zinc-950 font-sans text-zinc-200 flex">
       <ResponderSidebar />
 
-      <main className="flex-1 ml-64 flex flex-col h-screen overflow-hidden">
-        {/* Header */}
-        <header className="bg-zinc-900 border-b border-zinc-800 p-4 lg:p-6 shrink-0 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+      <main className="flex-1 ml-64 p-6 lg:p-8">
+        {}
+        <div className="flex items-start justify-between mb-8">
+          <div className="flex items-start gap-4">
             <Link
-              to={`/app/${id}/responder/dashboard`}
-              className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-colors"
+              to={`/app/${id}/responder/incidents`}
+              className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-colors mt-1"
             >
               <ArrowLeft className="w-6 h-6" />
             </Link>
             <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-2xl font-bold text-white tracking-tight">
-                  {incident.type} Emergency
-                </h1>
-                <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-zinc-800 text-zinc-400 border border-zinc-700">
-                  {incident.id}
-                </span>
-              </div>
-              <div className="flex items-center gap-3 text-sm text-zinc-500 mt-1">
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3 h-3" /> Reported: {incident.time}
-                </span>
-                <span className="w-1 h-1 rounded-full bg-zinc-700" />
-                <span className="text-red-500 font-bold uppercase">
-                  {incident.priority} Priority
-                </span>
+              <div className="flex items-center gap-3 mb-2">
+                <div
+                  className={`p-3 rounded-xl border ${getPriorityColor(
+                    incident.priority
+                  )}`}
+                >
+                  {getTypeIcon(incident.type)}
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold text-white tracking-tight">
+                    {incident.description || `${incident.type} Emergency`}
+                  </h1>
+                  <div className="flex items-center gap-3 text-sm text-zinc-500 mt-1">
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />{" "}
+                      {formatTime(incident.createdAt)}
+                    </span>
+                    <span>•</span>
+                    <span
+                      className={`font-bold uppercase ${
+                        incident.priority === "Critical"
+                          ? "text-red-400"
+                          : "text-orange-400"
+                      }`}
+                    >
+                      {incident.priority} Priority
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Current Status Indicator */}
+          {}
           <div
-            className={`px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 border ${
-              status === "On Scene"
-                ? "bg-purple-500/10 text-purple-400 border-purple-500/20"
-                : status === "En Route"
-                ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                : "bg-zinc-800 text-zinc-400 border-zinc-700"
+            className={`px-4 py-2 rounded-xl border ${
+              currentStatus === "Resolved" || currentStatus === "Closed"
+                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                : "bg-orange-500/10 text-orange-400 border-orange-500/20"
             }`}
           >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                status === "Dispatched"
-                  ? "bg-zinc-500"
-                  : "bg-current animate-pulse"
-              }`}
-            />
-            {status}
+            <p className="text-xs font-bold uppercase">{currentStatus}</p>
           </div>
-        </header>
+        </div>
 
-        {/* Content Grid */}
-        <div className="flex-1 overflow-hidden grid grid-cols-12">
-          {/* LEFT PANEL: Details & Actions */}
-          <div className="col-span-12 lg:col-span-7 p-6 overflow-y-auto custom-scrollbar">
-            <motion.div
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className="space-y-6"
-            >
-              {/* Quick Actions (Status) */}
-              <motion.div
-                variants={itemVariants}
-                className="grid grid-cols-3 gap-3"
-              >
-                <button
-                  onClick={() => handleStatusUpdate("En Route")}
-                  disabled={status !== "Dispatched"}
-                  className={`py-4 rounded-xl font-bold text-sm flex flex-col items-center gap-2 transition-all ${
-                    status === "En Route"
-                      ? "bg-blue-600 text-white shadow-lg shadow-blue-500/20 ring-2 ring-blue-500 ring-offset-2 ring-offset-zinc-950"
-                      : status === "Dispatched"
-                      ? "bg-zinc-800 hover:bg-zinc-700 text-white"
-                      : "bg-zinc-900 text-zinc-600 cursor-not-allowed"
-                  }`}
-                >
-                  <Truck className="w-5 h-5" /> En Route
-                </button>
-
-                <button
-                  onClick={() => handleStatusUpdate("On Scene")}
-                  disabled={status !== "En Route"}
-                  className={`py-4 rounded-xl font-bold text-sm flex flex-col items-center gap-2 transition-all ${
-                    status === "On Scene"
-                      ? "bg-purple-600 text-white shadow-lg shadow-purple-500/20 ring-2 ring-purple-500 ring-offset-2 ring-offset-zinc-950"
-                      : status === "En Route"
-                      ? "bg-zinc-800 hover:bg-zinc-700 text-white"
-                      : "bg-zinc-900 text-zinc-600 cursor-not-allowed"
-                  }`}
-                >
-                  <MapPin className="w-5 h-5" /> On Scene
-                </button>
-
-                <button
-                  onClick={() => {
-                    if (window.confirm("Complete assignment?"))
-                      handleStatusUpdate("Completed");
-                  }}
-                  className="bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-500 border border-emerald-600/20 py-4 rounded-xl font-bold text-sm flex flex-col items-center gap-2 transition-all"
-                >
-                  <CheckCircle2 className="w-5 h-5" /> Complete
-                </button>
-              </motion.div>
-
-              {/* Location Card */}
-              <motion.div
-                variants={itemVariants}
-                className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6"
-              >
-                <div className="flex justify-between items-start mb-4">
-                  <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider">
-                    Location
-                  </h2>
-                  <button
-                    onClick={openMaps}
-                    className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors"
-                  >
-                    <Navigation className="w-4 h-4" /> Start GPS
-                  </button>
-                </div>
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-zinc-950 rounded-xl border border-zinc-800">
-                    <MapPin className="w-6 h-6 text-zinc-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-white">
-                      {incident.location}
-                    </h3>
-                    <p className="text-zinc-500 text-sm mt-1">
-                      Lat: {incident.lat}, Lng: {incident.lng}
-                    </p>
-                  </div>
-                </div>
-              </motion.div>
-
-              {/* Details */}
-              <motion.div variants={itemVariants} className="space-y-4">
-                <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
-                  <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-3">
-                    Situation
-                  </h2>
-                  <p className="text-white text-lg leading-relaxed">
-                    {incident.description}
-                  </p>
-                </div>
-
-                {incident.dispatcherNotes && (
-                  <div className="bg-orange-500/5 border border-orange-500/20 rounded-2xl p-6 flex gap-3">
-                    <AlertTriangle className="w-5 h-5 text-orange-500 shrink-0" />
-                    <div>
-                      <h2 className="text-sm font-bold text-orange-400 uppercase tracking-wider mb-1">
-                        Dispatcher Notes
-                      </h2>
-                      <p className="text-zinc-300 italic">
-                        "{incident.dispatcherNotes}"
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-
-              {/* Team */}
-              <motion.div
-                variants={itemVariants}
-                className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6"
-              >
-                <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-4">
-                  Assigned Team
-                </h2>
-                <div className="space-y-3">
-                  {incident.team.map((unit) => (
-                    <div
-                      key={unit.id}
-                      className="flex items-center justify-between p-3 bg-zinc-950 rounded-xl border border-zinc-800"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center text-zinc-500">
-                          <Truck className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <p className="font-bold text-white text-sm">
-                            {unit.id}
-                          </p>
-                          <p className="text-xs text-zinc-500">{unit.type}</p>
-                        </div>
-                      </div>
-                      <span className="text-xs font-mono text-zinc-400 bg-zinc-900 px-2 py-1 rounded">
-                        {unit.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            </motion.div>
-          </div>
-
-          {/* RIGHT PANEL: Live Chat */}
-          <div className="col-span-12 lg:col-span-5 border-l border-zinc-800 bg-zinc-900/30 flex flex-col h-full">
-            <div className="p-4 border-b border-zinc-800 bg-zinc-900/80 backdrop-blur-sm flex justify-between items-center">
-              <h2 className="font-bold text-white flex items-center gap-2">
-                <Radio className="w-4 h-4 text-blue-500" /> Dispatch Channel
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {}
+          <div className="lg:col-span-2 space-y-6">
+            {}
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
+              <h2 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-violet-500" />
+                Location
               </h2>
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs text-emerald-500 font-bold uppercase">
-                  Live
-                </span>
+              <div className="space-y-4">
+                <div>
+                  <p className="text-zinc-300 font-medium mb-2">
+                    {incident.location?.address || "Address unknown"}
+                  </p>
+                  {incident.location?.coordinates && (
+                    <p className="text-sm text-zinc-500 font-mono">
+                      {incident.location.coordinates.lat.toFixed(6)},{" "}
+                      {incident.location.coordinates.lng.toFixed(6)}
+                    </p>
+                  )}
+                </div>
+                <button
+                  onClick={openMaps}
+                  className="w-full bg-blue-600 hover:bg-blue-500 text-white py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
+                >
+                  <Navigation className="w-4 h-4" /> Open in Google Maps
+                </button>
               </div>
             </div>
 
-            {/* Chat Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar bg-zinc-950/50">
-              {messages.map((m) => (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  key={m.id}
-                  className={`flex flex-col ${
-                    m.sender === "You" ? "items-end" : "items-start"
-                  }`}
-                >
-                  <div
-                    className={`max-w-[85%] rounded-2xl p-3 text-sm ${
-                      m.sender === "System"
-                        ? "bg-zinc-800/50 text-zinc-400 border border-zinc-700/50 text-center text-xs w-full max-w-none"
-                        : m.sender === "You"
-                        ? "bg-blue-600 text-white rounded-br-none"
-                        : "bg-zinc-800 text-zinc-200 rounded-bl-none border border-zinc-700"
-                    }`}
-                  >
-                    {m.sender !== "You" && m.sender !== "System" && (
-                      <p className="text-[10px] font-bold opacity-50 mb-1 uppercase">
-                        {m.sender}
-                      </p>
-                    )}
-                    <p>{m.msg}</p>
-                  </div>
-                  {m.sender !== "System" && (
-                    <span className="text-[10px] text-zinc-600 mt-1 px-1">
-                      {m.time}
-                    </span>
-                  )}
-                </motion.div>
-              ))}
-              <div ref={chatEndRef} />
+            {}
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
+              <h2 className="text-lg font-bold text-white mb-4">
+                Incident Details
+              </h2>
+              <p className="text-zinc-300 leading-relaxed">
+                {incident.description || "No additional details provided."}
+              </p>
             </div>
 
-            {/* Input */}
-            <div className="p-4 border-t border-zinc-800 bg-zinc-900">
-              <form onSubmit={handleSendMessage} className="flex gap-2">
-                <input
-                  type="text"
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  placeholder="Type message to dispatch..."
-                  className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500 transition-colors placeholder:text-zinc-600"
-                />
-                <button
-                  type="submit"
-                  disabled={!newMessage.trim()}
-                  className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white p-3 rounded-xl transition-colors"
-                >
-                  <Send className="w-5 h-5" />
-                </button>
-              </form>
+            {}
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
+              <h2 className="text-lg font-bold text-white mb-4">
+                Update Status
+              </h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {["Dispatched", "En Route", "On Scene", "Resolved"].map(
+                  (status) => (
+                    <button
+                      key={status}
+                      onClick={() => handleStatusUpdate(status)}
+                      disabled={isUpdating || currentStatus === status}
+                      className={`py-3 px-4 rounded-xl text-sm font-bold transition-all border ${
+                        currentStatus === status
+                          ? "bg-violet-600 text-white border-violet-500"
+                          : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-600 hover:text-white"
+                      } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    >
+                      {status}
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+
+          {}
+          <div className="space-y-6">
+            {}
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
+              <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-4">
+                Reporter
+              </h2>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center">
+                  <User className="w-5 h-5 text-zinc-500" />
+                </div>
+                <div>
+                  <p className="font-semibold text-white">
+                    {incident.reportedBy?.name || "Anonymous"}
+                  </p>
+                  <p className="text-xs text-zinc-500">Citizen</p>
+                </div>
+              </div>
+              {incident.reportedBy?.email && (
+                <div className="pt-3 border-t border-zinc-800">
+                  <p className="text-xs text-zinc-500 mb-1">Contact</p>
+                  <p className="text-sm text-zinc-300">
+                    {incident.reportedBy.email}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {}
+            {incident.assignedResponders &&
+              incident.assignedResponders.length > 0 && (
+                <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
+                  <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-4">
+                    Assigned Team
+                  </h2>
+                  <div className="space-y-3">
+                    {incident.assignedResponders.map((responder, index) => (
+                      <div key={index} className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-400 font-bold text-sm">
+                          {typeof responder === "string"
+                            ? "?"
+                            : responder.name?.[0] || "R"}
+                        </div>
+                        <div>
+                          <p className="text-sm font-medium text-white">
+                            {typeof responder === "string"
+                              ? "Responder"
+                              : responder.name || "Unknown"}
+                          </p>
+                          <p className="text-xs text-zinc-500">
+                            {typeof responder === "string"
+                              ? ""
+                              : responder.dept || ""}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+            {}
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
+              <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-4">
+                Timeline
+              </h2>
+              <div className="space-y-3">
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-zinc-500">Reported</span>
+                  <span className="text-zinc-300 font-mono text-xs">
+                    {new Date(incident.createdAt).toLocaleTimeString()}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-zinc-500">Last Updated</span>
+                  <span className="text-zinc-300 font-mono text-xs">
+                    {new Date(incident.updatedAt).toLocaleTimeString()}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

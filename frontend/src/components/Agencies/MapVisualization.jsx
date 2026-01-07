@@ -1,14 +1,13 @@
 import React, { useState } from "react";
-import { motion } from "framer-motion";
 import { Navigation, Plus, Minus, Layers } from "lucide-react";
 
-// NOTICE: "export default" is required here!
+
 export default function MapVisualization() {
   const [zoom, setZoom] = useState(1);
 
   return (
     <div className="relative flex-1 bg-slate-950 overflow-hidden h-[calc(100vh-80px)]">
-      {/* Grid Background Simulation */}
+      {}
       <div
         className="absolute inset-0 opacity-20"
         style={{
@@ -17,27 +16,22 @@ export default function MapVisualization() {
         }}
       />
 
-      {/* Radar Scan Effect */}
+      {}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] border border-blue-500/10 rounded-full animate-[spin_10s_linear_infinite]" />
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] border border-blue-500/20 rounded-full" />
       </div>
 
-      {/* Simulated Moving Units */}
+      {}
       {[
         { x: 20, y: 30, color: "bg-blue-500", label: "P-104" },
         { x: 60, y: 45, color: "bg-rose-500", label: "F-09" },
         { x: 40, y: 70, color: "bg-emerald-500", label: "E-22" },
       ].map((dot, i) => (
-        <motion.div
+        <div
           key={i}
           className="absolute"
-          initial={{ left: `${dot.x}%`, top: `${dot.y}%` }}
-          animate={{
-            left: [`${dot.x}%`, `${dot.x + (Math.random() * 10 - 5)}%`],
-            top: [`${dot.y}%`, `${dot.y + (Math.random() * 10 - 5)}%`],
-          }}
-          transition={{ duration: 10, repeat: Infinity, repeatType: "mirror" }}
+          style={{ left: `${dot.x}%`, top: `${dot.y}%` }}
         >
           <div className="relative group cursor-pointer">
             <div
@@ -50,10 +44,10 @@ export default function MapVisualization() {
               {dot.label}
             </div>
           </div>
-        </motion.div>
+        </div>
       ))}
 
-      {/* Map Controls */}
+      {}
       <div className="absolute bottom-8 right-8 flex flex-col gap-2">
         <button className="p-3 bg-slate-900 border border-slate-800 rounded-lg text-white hover:bg-slate-800 transition-colors">
           <Layers className="w-5 h-5" />

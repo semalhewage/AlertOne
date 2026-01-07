@@ -1,5 +1,5 @@
 import React from "react";
-// FIX: Using ../../ to go up two levels to 'src'
+
 import Navbar from "../../components/HomePage/Navbar";
 import HeroSection from "../../components/HomePage/HeroSection";
 import SystemTicker from "../../components/HomePage/SystemTicker";
@@ -7,8 +7,8 @@ import ServiceGrid from "../../components/HomePage/ServiceGrid";
 import StatsTicker from "../../components/HomePage/StatsTicker";
 import RoleShowcase from "../../components/HomePage/RoleShowcase";
 import AlertOneHome from "../../components/HomePage/AlertOneHome";
-import FeaturesSection from "../../components/HomePage/FeaturesSection"; // Fixed name based on your image
-import LiveOperations from "../../components/HomePage/LiveOperations"; // Fixed name based on your image
+import FeaturesSection from "../../components/HomePage/FeaturesSection"; 
+import LiveOperations from "../../components/HomePage/LiveOperations"; 
 import Footer from "../../components/HomePage/Footer";
 
 export default function LandingPage() {

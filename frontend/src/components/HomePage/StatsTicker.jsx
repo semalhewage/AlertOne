@@ -1,5 +1,4 @@
 import React from "react";
-import { motion } from "framer-motion";
 import { Activity, Radio, Users, Clock } from "lucide-react";
 
 const StatItem = ({ icon: Icon, label, value, trend, color }) => (
@@ -31,11 +30,7 @@ const StatsTicker = () => {
       <div className="absolute inset-y-0 left-0 w-20 bg-gradient-to-r from-slate-900 to-transparent z-10 pointer-events-none" />
       <div className="absolute inset-y-0 right-0 w-20 bg-gradient-to-l from-slate-900 to-transparent z-10 pointer-events-none" />
 
-      <motion.div
-        className="flex"
-        animate={{ x: [-20, -1000] }}
-        transition={{ repeat: Infinity, duration: 40, ease: "linear" }}
-      >
+      <div className="flex animate-marquee">
         <div className="flex shrink-0">
           <StatItem
             icon={Activity}
@@ -111,7 +106,7 @@ const StatsTicker = () => {
             color={{ bg: "bg-purple-500", text: "text-purple-500" }}
           />
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 };

@@ -1,5 +1,5 @@
-import React from "react";
-import { Link, useLocation, useParams, useNavigate } from "react-router-dom"; // 1. Added useNavigate
+import React, { useState, useEffect } from "react";
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Clock,
@@ -14,7 +14,28 @@ import {
 export default function ResponderSidebar() {
   const location = useLocation();
   const { id } = useParams();
-  const navigate = useNavigate(); // 2. Initialize navigate hook
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem("user");
+    if (storedUser) {
+      try {
+        setUser(JSON.parse(storedUser));
+      } catch (e) {
+        console.error("Failed to parse user from localStorage:", e);
+      }
+    }
+  }, []);
+
+  const getInitials = (name) => {
+    if (!name) return "U";
+    const parts = name.trim().split(" ");
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+  };
 
   const MENU_ITEMS = [
     {
@@ -36,13 +57,9 @@ export default function ResponderSidebar() {
     { icon: User, label: "Profile", path: `/app/${id}/responder/profile` },
   ];
 
-  // 3. Define the logout handler
   const handleLogout = () => {
-    // Clear auth data
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-
-    // Redirect to login page
     navigate("/login");
   };
 
@@ -91,22 +108,20 @@ export default function ResponderSidebar() {
       <div className="p-4 border-t border-zinc-800 bg-zinc-900/30">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xs font-bold text-white">
-              JD
+            <div className="w-10 h-10 rounded-full bg-emerald-600 border border-emerald-500 flex items-center justify-center text-xs font-bold text-white">
+              {getInitials(user?.name)}
             </div>
             <div className="overflow-hidden">
               <p className="text-sm font-medium text-white truncate">
-                Sgt. Miller
+                {user?.name || "Responder"}
               </p>
-              <p className="text-xs text-zinc-500 truncate">Unit P-104</p>
+              <p className="text-xs text-zinc-500 truncate">
+                {user?.role || "Responder"}
+              </p>
             </div>
           </div>
-          <button className="text-zinc-500 hover:text-white transition-colors">
-            <Settings className="w-4 h-4" />
-          </button>
         </div>
 
-        {/* 4. Added onClick handler */}
         <button
           onClick={handleLogout}
           className="w-full mt-4 flex items-center justify-center gap-2 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 py-3 rounded-lg transition-colors"

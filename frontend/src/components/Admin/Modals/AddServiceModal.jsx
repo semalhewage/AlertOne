@@ -5,6 +5,7 @@ import { Shield, Droplet, Zap, Activity, LifeBuoy } from "lucide-react";
 export default function AddServiceModal({ isOpen, onClose, onAdd }) {
   const [formData, setFormData] = useState({
     name: "",
+    description: "",
     color: "Blue",
     icon: "Shield",
   });
@@ -47,6 +48,20 @@ export default function AddServiceModal({ isOpen, onClose, onAdd }) {
             className="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-4 text-white text-sm focus:border-violet-500 outline-none"
             placeholder="Ex: Coast Guard"
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <label className="text-xs font-bold text-zinc-500 uppercase">
+            Description
+          </label>
+          <textarea
+            rows="2"
+            className="w-full mt-1 bg-zinc-950 border border-zinc-800 rounded-xl py-2 px-4 text-white text-sm focus:border-violet-500 outline-none resize-none"
+            placeholder="Brief description of the service"
+            onChange={(e) =>
+              setFormData({ ...formData, description: e.target.value })
+            }
           />
         </div>
 

@@ -1,5 +1,4 @@
 import React from "react";
-import { motion } from "framer-motion";
 import { Siren, Flame, Stethoscope, Anchor } from "lucide-react";
 
 const ServiceGrid = () => {
@@ -51,15 +50,14 @@ const ServiceGrid = () => {
         </div>
         <div className="grid md:grid-cols-4 gap-6">
           {services.map((s, i) => (
-            <motion.div
+            <div
               key={i}
-              whileHover={{ y: -5 }}
-              className={`p-6 rounded-2xl ${s.bg} border ${s.border} bg-opacity-30 backdrop-blur-sm cursor-pointer hover:bg-opacity-50 transition-all`}
+              className={`p-6 rounded-2xl ${s.bg} border ${s.border} bg-opacity-30 backdrop-blur-sm cursor-pointer hover:bg-opacity-50 hover:-translate-y-1 transition-all`}
             >
               <s.icon className={`w-10 h-10 ${s.color} mb-4`} />
               <h3 className="text-white font-bold text-lg mb-2">{s.title}</h3>
               <p className="text-slate-400 text-sm">{s.desc}</p>
-            </motion.div>
+            </div>
           ))}
         </div>
       </div>

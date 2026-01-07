@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { motion } from "framer-motion";
 import { CheckCircle, ChevronRight } from "lucide-react";
 
 const RoleShowcase = () => {
@@ -69,11 +68,8 @@ const RoleShowcase = () => {
         </div>
 
         <div className="grid lg:grid-cols-2 gap-12 items-center bg-slate-950 rounded-3xl p-8 border border-slate-800">
-          <motion.div
+          <div
             key={activeTab}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.4 }}
             className="space-y-6"
           >
             <h3 className="text-blue-500 font-bold uppercase tracking-widest text-sm">
@@ -93,13 +89,10 @@ const RoleShowcase = () => {
             <button className="mt-6 flex items-center gap-2 text-white font-semibold hover:gap-3 transition-all">
               Learn more <ChevronRight className="w-4 h-4" />
             </button>
-          </motion.div>
+          </div>
 
-          <motion.div
+          <div
             key={`${activeTab}-img`}
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.4 }}
             className="relative h-[400px] rounded-2xl overflow-hidden"
           >
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent z-10" />
@@ -108,7 +101,7 @@ const RoleShowcase = () => {
               alt={activeTab}
               className="w-full h-full object-cover opacity-80 hover:opacity-100 transition-opacity duration-700"
             />
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

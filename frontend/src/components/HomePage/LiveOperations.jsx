@@ -1,15 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Siren, Navigation, AlertTriangle } from "lucide-react";
 
 const IncidentRow = ({ type, location, time, severity }) => (
-  <motion.div
-    layout
-    initial={{ opacity: 0, x: -20 }}
-    animate={{ opacity: 1, x: 0 }}
-    exit={{ opacity: 0, scale: 0.95 }}
-    className="flex items-center justify-between p-4 bg-slate-800/50 rounded-xl border border-slate-700/50 mb-3 hover:bg-slate-800 transition-colors cursor-pointer"
-  >
+  <div className="flex items-center justify-between p-4 bg-slate-800/50 rounded-xl border border-slate-700/50 mb-3 hover:bg-slate-800 transition-colors cursor-pointer">
     <div className="flex items-center gap-4">
       <div
         className={`p-2 rounded-lg ${
@@ -39,7 +32,7 @@ const IncidentRow = ({ type, location, time, severity }) => (
       </span>
       <p className="text-xs text-slate-500 mt-1">{time}</p>
     </div>
-  </motion.div>
+  </div>
 );
 
 const LiveOperations = () => {
@@ -116,20 +109,15 @@ const LiveOperations = () => {
                   View All Log
                 </button>
               </div>
-              <AnimatePresence mode="popLayout">
+              <div>
                 {incidents.map((incident) => (
                   <IncidentRow key={incident.id} {...incident} />
                 ))}
-              </AnimatePresence>
+              </div>
             </div>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8 }}
-            className="relative h-[600px] rounded-3xl overflow-hidden bg-slate-800 border border-slate-700 shadow-2xl"
-          >
+          <div className="relative h-[600px] rounded-3xl overflow-hidden bg-slate-800 border border-slate-700 shadow-2xl">
             <div className="absolute inset-0 opacity-40 bg-[url('https://api.mapbox.com/styles/v1/mapbox/dark-v10/static/0,0,2,0/800x600?access_token=YOUR_TOKEN')] bg-cover bg-center" />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent" />
 
@@ -154,7 +142,7 @@ const LiveOperations = () => {
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

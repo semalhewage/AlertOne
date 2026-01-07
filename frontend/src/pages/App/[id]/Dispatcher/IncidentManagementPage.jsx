@@ -1,57 +1,30 @@
-import React, { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
   MapPin,
   Clock,
   User,
-  Phone,
-  FileText,
   Truck,
+  Phone,
+  CheckCircle2,
   AlertTriangle,
-  History,
   Siren,
-  Save,
   Loader2,
   Trash2,
   Edit2,
   X,
   Plus,
   Check,
-  Search, // Added for the assignment modal
+  Search,
+  FileText,
+  History,
+  Save,
 } from "lucide-react";
 import DispatcherSidebar from "../../../../components/Dispatcher/DispatcherSidebar";
+import { api } from "../../../../utils/api";
+import socketService from "../../../../utils/socket";
 
-// --- Mock Data ---
-const MOCK_DATA = {
-  id: "INC-302",
-  type: "Fire",
-  priority: "Critical",
-  status: "Dispatched",
-  timeReceived: "10:23 AM",
-  location: "Grand Hotel, 45 Queen St",
-  description:
-    "Report of smoke on the 4th floor. Fire alarm active. Possible entrapment.",
-  reporterName: "Sarah Jenkins",
-  reporterPhone: "+1 (555) 019-2834",
-  assignedResources: [
-    { id: "F-10", type: "Engine", status: "En Route" },
-    { id: "F-12", type: "Ladder", status: "En Route" },
-  ],
-  timeline: [
-    { time: "10:23 AM", action: "Emergency Received", user: "System" },
-    { time: "10:24 AM", action: "Incident Created", user: "Dispatcher JD" },
-  ],
-};
-
-const AVAILABLE_FLEET = [
-  { id: "P-20", type: "Patrol", status: "Available" },
-  { id: "P-22", type: "Patrol", status: "Available" },
-  { id: "A-01", type: "Ambulance", status: "Available" },
-  { id: "A-05", type: "Ambulance", status: "Busy" },
-  { id: "F-99", type: "Hazmat", status: "Available" },
-  { id: "K-9", type: "K9 Unit", status: "Available" },
-];
 
 const STATUS_FLOW = [
   "Received",
@@ -61,126 +34,360 @@ const STATUS_FLOW = [
   "Resolved",
 ];
 
-export default function IncidentManagementPage() {
-  const { id } = useParams();
-  const navigate = useNavigate();
+const normalizeIncident = (incidentData) => {
+  return {
+    ...incidentData,
+    id: incidentData._id || incidentData.id, 
+    status: incidentData.status || "Received",
+    type: incidentData.type || "Unknown",
+    priority: incidentData.priority || "Medium",
+    location:
+      incidentData.location?.address || incidentData.location || "Unknown",
+    description: incidentData.description || "",
+    reporterName:
+      incidentData.reporterName || incidentData.reporter?.name || "Anonymous",
+    reporterPhone:
+      incidentData.reporterPhone || incidentData.reporter?.phone || "N/A",
+    timeReceived: incidentData.createdAt
+      ? new Date(incidentData.createdAt).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "N/A",
+    assignedResources: [
+      ...(incidentData.assignedResponders?.map((r) => ({
+        id: r._id || r.id || r,
+        type: r.type || r.role || "Responder",
+        status: r.status || "Dispatched",
+        name: r.name || "Unknown",
+        department: r.department || r.dept || "Emergency",
+      })) || []),
+      ...(incidentData.assignedVehicles?.map((v) => ({
+        id: v._id || v.id || v,
+        type: "Vehicle",
+        status: v.status || "Dispatched",
+        name: v.vehicleId || `Vehicle ${v._id}`,
+        department: v.type || "Fleet",
+      })) || []),
+    ],
+    assignedVehicles:
+      incidentData.assignedVehicles?.map((v) => ({
+        id: v._id || v.id || v,
+        vehicleId: v.vehicleId || "Unknown",
+        type: v.type || "Vehicle",
+        status: v.status || "Dispatched",
+      })) || [],
+    timeline: incidentData.timeline || [
+      {
+        action: "Incident Received",
+        time: incidentData.createdAt
+          ? new Date(incidentData.createdAt).toLocaleTimeString()
+          : "N/A",
+        user: "System",
+      },
+    ],
+    notes: incidentData.notes || [],
+  };
+};
 
-  // --- Main State ---
-  const [incident, setIncident] = useState(MOCK_DATA);
+export default function IncidentManagementPage() {
+  const { id, incidentId } = useParams();
+  const navigate = useNavigate();
+  const [incident, setIncident] = useState(null);
+  const [availableResponders, setAvailableResponders] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [noteInput, setNoteInput] = useState("");
-  const [formData, setFormData] = useState({ ...MOCK_DATA });
+  const [formData, setFormData] = useState({});
 
-  // --- Assignment Modal State ---
+  
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [selectedFleetIds, setSelectedFleetIds] = useState([]);
-  const [searchTerm, setSearchTerm] = useState(""); // Search for units inside modal
+  const [selectedVehicleIds, setSelectedVehicleIds] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [availableVehicles, setAvailableVehicles] = useState([]);
+  const [assignmentTab, setAssignmentTab] = useState("responders"); 
 
-  // --- Actions ---
+  const fetchIncidentData = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [incidentData, respondersData, vehiclesData] = await Promise.all([
+        api.incidents.getById(incidentId),
+        api.responders.getAll(),
+        api.vehicles.getAll(),
+      ]);
 
-  // Save Incident Details
-  const handleSaveChanges = () => {
-    setIncident({
-      ...formData,
-      timeline: [
-        {
-          time: getCurrentTime(),
-          action: "Incident details updated",
-          user: "Dispatcher JD",
-        },
-        ...incident.timeline,
-      ],
-    });
-    setIsEditing(false);
-  };
+      const normalized = normalizeIncident(incidentData);
+      setIncident(normalized);
+      setFormData(normalized);
 
-  // Delete Incident
-  const handleDelete = () => {
-    if (window.confirm("Delete this incident permanently?")) {
-      navigate(`/app/${id}/dispatcher/incidents`);
+      
+      const assignedIds = normalized.assignedResources.map((r) => r.id);
+      const available = (respondersData || [])
+        .filter(
+          (r) =>
+            (r.status === "Available" ||
+              r.status === "On Duty" ||
+              r.status === "En Route") &&
+            !assignedIds.includes(r._id)
+        )
+        .map((r) => ({
+          id: r._id,
+          type: r.role || "Responder",
+          status: r.status,
+          name: r.name,
+          department: r.department,
+        }));
+
+      setAvailableResponders(available);
+
+      
+      const assignedVehicleIds = normalized.assignedVehicles.map((v) => v.id);
+      const availableVehs = (vehiclesData || [])
+        .filter(
+          (v) => !assignedVehicleIds.includes(v._id) && v.status === "Available"
+        )
+        .map((v) => ({
+          id: v._id,
+          vehicleId: v.vehicleId || "Unknown",
+          type: v.type || "Vehicle",
+          status: v.status || "Available",
+        }));
+
+      setAvailableVehicles(availableVehs);
+    } catch (err) {
+      console.error("Failed to fetch incident:", err);
+      setError(err.message || "Failed to load incident");
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  // Move Lifecycle Status
-  const handleStatusUpdate = (newStatus) => {
+  
+  useEffect(() => {
+    if (incidentId) {
+      fetchIncidentData();
+    }
+  }, [incidentId]);
+
+  
+  useEffect(() => {
+    const socket = socketService.connect(id);
+
+    socket.on("incident-updated", (updatedIncident) => {
+      if (updatedIncident._id === incidentId) {
+        fetchIncidentData();
+      }
+    });
+
+    socket.on("responder-updated", (updatedResponder) => {
+      
+      setAvailableResponders((prev) => {
+        
+        const exists = prev.find((r) => r.id === updatedResponder._id);
+
+        
+        const currentIncident = incident; 
+        const assignedIds =
+          currentIncident?.assignedResources.map((r) => r.id) || [];
+
+        if (exists) {
+          
+          return prev.map((r) =>
+            r.id === updatedResponder._id
+              ? {
+                  ...r,
+                  status: updatedResponder.status,
+                  name: updatedResponder.name,
+                  department: updatedResponder.department,
+                }
+              : r
+          );
+        } else if (
+          (updatedResponder.status === "Available" ||
+            updatedResponder.status === "On Duty" ||
+            updatedResponder.status === "En Route") &&
+          !assignedIds.includes(updatedResponder._id) 
+        ) {
+          
+          return [
+            ...prev,
+            {
+              id: updatedResponder._id,
+              type: updatedResponder.role || "Responder",
+              status: updatedResponder.status,
+              name: updatedResponder.name,
+              department:
+                updatedResponder.department ||
+                updatedResponder.dept ||
+                "Emergency",
+            },
+          ];
+        }
+        return prev;
+      });
+
+      
+      setIncident((prev) => {
+        if (!prev) return prev;
+
+        
+        
+        
+        const isAssigned = prev.assignedResources?.some(
+          (r) => r.id === updatedResponder._id
+        );
+
+        if (isAssigned) {
+          return {
+            ...prev,
+            assignedResources: prev.assignedResources.map((r) =>
+              r.id === updatedResponder._id
+                ? {
+                    ...r,
+                    status: updatedResponder.status,
+                    name: updatedResponder.name,
+                    department: updatedResponder.department,
+                  }
+                : r
+            ),
+          };
+        }
+        return prev;
+      });
+    });
+
+    return () => {
+      socket.off("responder-updated");
+      socket.off("incident-updated");
+    };
+  }, [id, incidentId, incident]); 
+
+  
+
+  const handleSaveChanges = async () => {
+    try {
+      const updates = {
+        type: formData.type,
+        description: formData.description,
+        priority: formData.priority,
+      };
+
+      const updated = await api.incidents.update(incidentId, updates);
+      setIncident(normalizeIncident(updated));
+      setIsEditing(false);
+    } catch (error) {
+      console.error("Failed to update incident:", error);
+      alert("Failed to save changes");
+    }
+  };
+
+  const handleDelete = async () => {
+    if (window.confirm("Delete this incident permanently?")) {
+      try {
+        await api.incidents.delete(incidentId);
+        navigate(`/app/${id}/dispatcher/incidents`);
+      } catch (error) {
+        console.error("Failed to delete incident:", error);
+        alert("Failed to delete incident");
+      }
+    }
+  };
+
+  const handleStatusUpdate = async (newStatus) => {
     setLoading(true);
-    setTimeout(() => {
-      setIncident((prev) => ({
-        ...prev,
+    try {
+      const updated = await api.incidents.update(incidentId, {
         status: newStatus,
-        timeline: [
-          {
-            time: getCurrentTime(),
-            action: `Status changed to ${newStatus}`,
-            user: "Dispatcher JD",
-          },
-          ...prev.timeline,
-        ],
-      }));
+      });
+      setIncident(normalizeIncident(updated));
+    } catch (error) {
+      console.error("Failed to update status:", error);
+      alert("Failed to update status");
+    } finally {
       setLoading(false);
-    }, 500);
+    }
   };
 
-  // Dispatch Units (Merged Logic)
-  const handleConfirmAssignment = () => {
-    if (selectedFleetIds.length === 0) return;
+  const handleConfirmAssignment = async () => {
+    if (selectedFleetIds.length === 0 && selectedVehicleIds.length === 0)
+      return;
 
-    // Find unit objects
-    const newResources = AVAILABLE_FLEET.filter((u) =>
-      selectedFleetIds.includes(u.id)
-    ).map((u) => ({ ...u, status: "Dispatched" }));
+    try {
+      let updated = incident;
 
-    setIncident((prev) => ({
-      ...prev,
-      assignedResources: [...prev.assignedResources, ...newResources],
-      // Auto-update status to dispatched if it's new
-      status: prev.status === "Received" ? "Dispatched" : prev.status,
-      timeline: [
-        {
-          time: getCurrentTime(),
-          action: `Dispatched units: ${newResources
-            .map((u) => u.id)
-            .join(", ")}`,
-          user: "Dispatcher JD",
-        },
-        ...prev.timeline,
-      ],
-    }));
+      
+      for (const responderId of selectedFleetIds) {
+        updated = await api.incidents.assignResponder(incidentId, responderId);
+      }
 
-    // Reset Modal
-    setShowAssignModal(false);
-    setSelectedFleetIds([]);
-    setSearchTerm("");
+      
+      for (const vehicleId of selectedVehicleIds) {
+        try {
+          updated = await api.incidents.assignVehicle(incidentId, vehicleId);
+        } catch (e) {
+          console.warn("Vehicle assignment API not available:", e);
+        }
+      }
+
+      setIncident(normalizeIncident(updated));
+
+      setShowAssignModal(false);
+      setSelectedFleetIds([]);
+      setSelectedVehicleIds([]);
+      setSearchTerm("");
+      setAssignmentTab("responders");
+
+      
+      fetchIncidentData();
+    } catch (error) {
+      console.error("Failed to assign:", error);
+      alert("Failed to assign resources");
+    }
   };
 
-  const handleAddNote = () => {
+  const handleAddNote = async () => {
     if (!noteInput.trim()) return;
-    setIncident((prev) => ({
-      ...prev,
-      timeline: [
-        {
-          time: getCurrentTime(),
-          action: `Note: ${noteInput}`,
-          user: "Dispatcher JD",
-        },
-        ...prev.timeline,
-      ],
-    }));
-    setNoteInput("");
+
+    try {
+      const currentNotes = incident.notes || [];
+      const newNote = {
+        text: noteInput,
+        timestamp: new Date().toISOString(),
+        author: "Dispatcher",
+      };
+
+      const updated = await api.incidents.update(incidentId, {
+        notes: [...currentNotes, newNote],
+      });
+      setIncident(updated);
+      setNoteInput("");
+    } catch (error) {
+      console.error("Failed to add note:", error);
+      alert("Failed to add note");
+    }
   };
 
-  // Helper Functions
-  const getCurrentTime = () =>
-    new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-  // Filter units for the modal
-  const filteredUnits = AVAILABLE_FLEET.filter(
-    (unit) =>
-      !incident.assignedResources.find((r) => r.id === unit.id) && // Hide already assigned
-      (unit.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        unit.type.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  
+  const filteredUnits =
+    assignmentTab === "responders"
+      ? availableResponders.filter(
+          (unit) =>
+            unit.id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            unit.type?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            unit.name?.toLowerCase().includes(searchTerm.toLowerCase())
+        )
+      : availableVehicles.filter(
+          (v) =>
+            v.id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            v.type?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            v.vehicleId?.toLowerCase().includes(searchTerm.toLowerCase())
+        );
 
   const getStatusColor = (s) => {
     switch (s) {
@@ -197,12 +404,53 @@ export default function IncidentManagementPage() {
     }
   };
 
+  
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 font-sans text-zinc-200 flex">
+        <DispatcherSidebar />
+        <main className="flex-1 ml-64 p-8 flex items-center justify-center">
+          <div className="text-center">
+            <Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto mb-4" />
+            <p className="text-zinc-500">Loading incident...</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  
+  if (error || !incident) {
+    return (
+      <div className="min-h-screen bg-zinc-950 font-sans text-zinc-200 flex">
+        <DispatcherSidebar />
+        <main className="flex-1 ml-64 p-8">
+          <div className="mb-6">
+            <Link
+              to={`/app/${id}/dispatcher/incidents`}
+              className="inline-flex items-center gap-2 text-zinc-500 hover:text-white transition-colors text-sm font-medium"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to Incidents
+            </Link>
+          </div>
+          <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-8 text-center">
+            <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+            <h2 className="text-xl font-bold text-white mb-2">
+              Failed to Load Incident
+            </h2>
+            <p className="text-zinc-400">{error || "Incident not found"}</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-zinc-950 font-sans text-zinc-200 flex">
       <DispatcherSidebar />
 
       <main className="flex-1 ml-64 p-8">
-        {/* Navigation */}
+        {}
         <div className="mb-6">
           <Link
             to={`/app/${id}/dispatcher/incidents`}
@@ -212,7 +460,7 @@ export default function IncidentManagementPage() {
           </Link>
         </div>
 
-        {/* Header Section */}
+        {}
         <header className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 mb-8 flex justify-between items-start">
           <div>
             <div className="flex items-center gap-3 mb-2">
@@ -253,9 +501,9 @@ export default function IncidentManagementPage() {
         </header>
 
         <div className="grid grid-cols-12 gap-8">
-          {/* --- LEFT COLUMN: DETAILS & TIMELINE --- */}
+          {}
           <div className="col-span-12 lg:col-span-8 space-y-8">
-            {/* Incident Details Card */}
+            {}
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -401,7 +649,7 @@ export default function IncidentManagementPage() {
               </div>
             </div>
 
-            {/* Timeline Card */}
+            {}
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
               <h2 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
                 <History className="w-5 h-5 text-zinc-500" /> Incident Timeline
@@ -425,9 +673,9 @@ export default function IncidentManagementPage() {
             </div>
           </div>
 
-          {/* --- RIGHT COLUMN: LIFECYCLE & ASSIGNMENT --- */}
+          {}
           <div className="col-span-12 lg:col-span-4 space-y-8">
-            {/* Status Flow */}
+            {}
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
               <h2 className="text-sm font-bold text-white uppercase tracking-wider mb-4">
                 Lifecycle
@@ -476,7 +724,7 @@ export default function IncidentManagementPage() {
               </div>
             </div>
 
-            {/* Assigned Units List */}
+            {}
             <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-sm font-bold text-white uppercase tracking-wider">
@@ -498,8 +746,12 @@ export default function IncidentManagementPage() {
                         <Truck className="w-4 h-4 text-zinc-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-white">{res.id}</p>
-                        <p className="text-xs text-zinc-500">{res.type}</p>
+                        <p className="text-sm font-bold text-white">
+                          {res.name || res.id}
+                        </p>
+                        <p className="text-xs text-zinc-500">
+                          {res.type} • {res.department || "Unit"}
+                        </p>
                       </div>
                     </div>
                     <span className="text-[10px] font-bold px-2 py-1 rounded border bg-zinc-800 text-zinc-400 border-zinc-700">
@@ -509,10 +761,13 @@ export default function IncidentManagementPage() {
                 ))}
               </div>
 
-              {/* Open Assignment Modal Button */}
+              {}
               <button
                 onClick={() => {
                   setSelectedFleetIds([]);
+                  setSelectedVehicleIds([]);
+                  setAssignmentTab("responders");
+                  setSearchTerm("");
                   setShowAssignModal(true);
                 }}
                 className="w-full py-3 border border-dashed border-zinc-700 rounded-xl text-zinc-500 text-sm font-medium hover:border-zinc-500 hover:text-zinc-300 transition-colors flex items-center justify-center gap-2"
@@ -524,11 +779,11 @@ export default function IncidentManagementPage() {
         </div>
       </main>
 
-      {/* --- RESOURCE ASSIGNMENT POPUP --- */}
+      {}
       {showAssignModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            {/* Modal Header */}
+            {}
             <div className="p-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-900/50">
               <h3 className="font-bold text-white flex items-center gap-2">
                 <Truck className="w-5 h-5 text-blue-500" /> Dispatch Units
@@ -541,7 +796,7 @@ export default function IncidentManagementPage() {
               </button>
             </div>
 
-            {/* Modal Search */}
+            {}
             <div className="p-4 border-b border-zinc-800">
               <div className="flex items-center gap-2 bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
                 <Search className="w-4 h-4 text-zinc-500" />
@@ -553,57 +808,105 @@ export default function IncidentManagementPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
+              {}
+              <div className="flex bg-zinc-950 p-1 rounded-lg border border-zinc-800 mt-3">
+                <button
+                  onClick={() => setAssignmentTab("responders")}
+                  className={`flex-1 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
+                    assignmentTab === "responders"
+                      ? "bg-zinc-800 text-white"
+                      : "text-zinc-500 hover:text-zinc-300"
+                  }`}
+                >
+                  Responders ({availableResponders.length})
+                </button>
+                <button
+                  onClick={() => setAssignmentTab("vehicles")}
+                  className={`flex-1 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${
+                    assignmentTab === "vehicles"
+                      ? "bg-zinc-800 text-white"
+                      : "text-zinc-500 hover:text-zinc-300"
+                  }`}
+                >
+                  Vehicles ({availableVehicles.length})
+                </button>
+              </div>
             </div>
 
-            {/* Modal List */}
+            {}
             <div className="p-4 max-h-[50vh] overflow-y-auto space-y-2">
               {filteredUnits.length > 0 ? (
-                filteredUnits.map((unit) => (
-                  <div
-                    key={unit.id}
-                    onClick={() =>
+                filteredUnits.map((unit) => {
+                  const isSelected =
+                    assignmentTab === "responders"
+                      ? selectedFleetIds.includes(unit.id)
+                      : selectedVehicleIds.includes(unit.id);
+
+                  const handleClick = () => {
+                    if (assignmentTab === "responders") {
                       setSelectedFleetIds((prev) =>
                         prev.includes(unit.id)
                           ? prev.filter((id) => id !== unit.id)
                           : [...prev, unit.id]
-                      )
+                      );
+                    } else {
+                      setSelectedVehicleIds((prev) =>
+                        prev.includes(unit.id)
+                          ? prev.filter((id) => id !== unit.id)
+                          : [...prev, unit.id]
+                      );
                     }
-                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
-                      selectedFleetIds.includes(unit.id)
-                        ? "bg-blue-500/10 border-blue-500"
-                        : "bg-zinc-950 border-zinc-800 hover:border-zinc-600"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-5 h-5 rounded border flex items-center justify-center ${
-                          selectedFleetIds.includes(unit.id)
-                            ? "bg-blue-500 border-blue-500"
-                            : "border-zinc-600"
-                        }`}
-                      >
-                        {selectedFleetIds.includes(unit.id) && (
-                          <Check className="w-3 h-3 text-white" />
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-white">
-                          {unit.id}
-                        </p>
-                        <p className="text-xs text-zinc-500">{unit.type}</p>
-                      </div>
-                    </div>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
-                        unit.status === "Available"
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : "bg-amber-500/10 text-amber-400"
+                  };
+
+                  return (
+                    <div
+                      key={unit.id}
+                      onClick={handleClick}
+                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                        isSelected
+                          ? "bg-blue-500/10 border-blue-500"
+                          : "bg-zinc-950 border-zinc-800 hover:border-zinc-600"
                       }`}
                     >
-                      {unit.status}
-                    </span>
-                  </div>
-                ))
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-5 h-5 rounded border flex items-center justify-center ${
+                            isSelected
+                              ? "bg-blue-500 border-blue-500"
+                              : "border-zinc-600"
+                          }`}
+                        >
+                          {isSelected && (
+                            <Check className="w-3 h-3 text-white" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-white">
+                            {assignmentTab === "responders"
+                              ? unit.name || "Unknown"
+                              : unit.vehicleId || "Unknown"}
+                          </p>
+                          <p className="text-xs text-zinc-500">
+                            {unit.type}{" "}
+                            {assignmentTab === "responders" &&
+                              `• ${unit.department || "Responder"}`}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
+                          unit.status === "Available"
+                            ? "bg-emerald-500/10 text-emerald-400"
+                            : unit.status === "On Duty"
+                            ? "bg-amber-500/10 text-amber-400"
+                            : "bg-zinc-500/10 text-zinc-400"
+                        }`}
+                      >
+                        {unit.status}
+                      </span>
+                    </div>
+                  );
+                })
               ) : (
                 <div className="text-center py-6 text-zinc-500">
                   <p className="text-sm">No available units found.</p>
@@ -611,7 +914,7 @@ export default function IncidentManagementPage() {
               )}
             </div>
 
-            {/* Modal Footer */}
+            {}
             <div className="p-4 border-t border-zinc-800 bg-zinc-900 flex justify-end gap-3">
               <button
                 onClick={() => setShowAssignModal(false)}
@@ -621,10 +924,14 @@ export default function IncidentManagementPage() {
               </button>
               <button
                 onClick={handleConfirmAssignment}
-                disabled={selectedFleetIds.length === 0}
+                disabled={
+                  selectedFleetIds.length === 0 &&
+                  selectedVehicleIds.length === 0
+                }
                 className="px-4 py-2 rounded-lg text-sm font-bold bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-900/20"
               >
-                Confirm Dispatch ({selectedFleetIds.length})
+                Confirm Dispatch (
+                {selectedFleetIds.length + selectedVehicleIds.length})
               </button>
             </div>
           </div>

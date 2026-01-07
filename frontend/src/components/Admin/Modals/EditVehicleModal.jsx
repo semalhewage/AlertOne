@@ -5,7 +5,7 @@ import { Truck, Hash } from "lucide-react";
 export default function EditVehicleModal({ isOpen, onClose, vehicle, onSave }) {
   const [formData, setFormData] = useState({ id: "", type: "", service: "" });
 
-  // Load vehicle data when the modal opens
+  
   useEffect(() => {
     if (vehicle) {
       setFormData({
@@ -18,7 +18,7 @@ export default function EditVehicleModal({ isOpen, onClose, vehicle, onSave }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave(formData); // Send updated data back
+    onSave(formData); 
     onClose();
   };
 
@@ -77,6 +77,7 @@ export default function EditVehicleModal({ isOpen, onClose, vehicle, onSave }) {
               <option value="Police">Police</option>
               <option value="Fire">Fire</option>
               <option value="Medical">Medical</option>
+              <option value="Coast Guard">Coast Guard</option>
             </select>
           </div>
           <div>
@@ -90,11 +91,33 @@ export default function EditVehicleModal({ isOpen, onClose, vehicle, onSave }) {
                 setFormData({ ...formData, type: e.target.value })
               }
             >
-              <option>Patrol Car</option>
-              <option>Ambulance</option>
-              <option>Fire Engine</option>
-              <option>Ladder Truck</option>
-              <option>SUV Interceptor</option>
+              <optgroup label="Police">
+                <option>Patrol Car</option>
+                <option>Police SUV</option>
+                <option>Police Motorcycle</option>
+                <option>Police Van</option>
+                <option>Police Jeep</option>
+              </optgroup>
+              <optgroup label="Fire">
+                <option>Fire Engine</option>
+                <option>Ladder Truck</option>
+                <option>Water Tanker</option>
+                <option>Rescue Truck</option>
+                <option>Foam Tender</option>
+              </optgroup>
+              <optgroup label="Medical">
+                <option>Ambulance</option>
+                <option>ICU Ambulance</option>
+                <option>First Response Vehicle</option>
+                <option>Medical Van</option>
+              </optgroup>
+              <optgroup label="Coast Guard">
+                <option>Patrol Boat</option>
+                <option>Rescue Boat</option>
+                <option>High-Speed Interceptor</option>
+                <option>Diving Support Vessel</option>
+                <option>Coastal Response Vehicle</option>
+              </optgroup>
             </select>
           </div>
         </div>

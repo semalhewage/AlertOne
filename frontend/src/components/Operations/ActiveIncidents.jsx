@@ -1,5 +1,4 @@
 import React from "react";
-import { motion } from "framer-motion";
 import {
   AlertOctagon,
   Clock,
@@ -49,11 +48,8 @@ export default function ActiveIncidents() {
 
       <div className="space-y-4">
         {incidents.map((inc, idx) => (
-          <motion.div
+          <div
             key={inc.id}
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: idx * 0.1 }}
             className="p-4 rounded-lg bg-slate-950/50 border border-slate-800 hover:border-slate-700 transition-colors group"
           >
             <div className="flex justify-between items-start mb-2">
@@ -95,7 +91,7 @@ export default function ActiveIncidents() {
                 <span>{inc.time}</span>
               </div>
             </div>
-          </motion.div>
+          </div>
         ))}
       </div>
     </div>

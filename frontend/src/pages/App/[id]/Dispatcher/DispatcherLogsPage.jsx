@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Search,
   Download,
@@ -7,91 +7,81 @@ import {
   CheckCircle,
   XCircle,
   Calendar,
-  User,
   Clock,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 import DispatcherSidebar from "../../../../components/Dispatcher/DispatcherSidebar";
-
-// --- Mock Data ---
-const SYSTEM_LOGS = [
-  {
-    id: "LOG-9001",
-    time: "10:42:15 AM",
-    date: "Today",
-    user: "Dispatcher JD",
-    action: "Incident Created",
-    details: "Created incident INC-302 (Fire) at Grand Hotel",
-    severity: "Info",
-  },
-  {
-    id: "LOG-9002",
-    time: "10:45:00 AM",
-    date: "Today",
-    user: "System",
-    action: "Auto-Dispatch",
-    details: "Dispatched Units F-10, F-12 to INC-302",
-    severity: "Success",
-  },
-  {
-    id: "LOG-9003",
-    time: "10:50:22 AM",
-    date: "Today",
-    user: "Officer Dan",
-    action: "Status Update",
-    details: "Unit P-20 marked as BUSY (Traffic Stop)",
-    severity: "Info",
-  },
-  {
-    id: "LOG-9004",
-    time: "11:05:01 AM",
-    date: "Today",
-    user: "System",
-    action: "Connection Lost",
-    details: "Lost connection to GPS Tracker on Unit A-42",
-    severity: "Warning",
-  },
-  {
-    id: "LOG-9005",
-    time: "11:05:15 AM",
-    date: "Today",
-    user: "System",
-    action: "Reconnected",
-    details: "Restored connection to GPS Tracker on Unit A-42",
-    severity: "Success",
-  },
-  {
-    id: "LOG-9006",
-    time: "09:12:00 AM",
-    date: "Yesterday",
-    user: "Admin",
-    action: "User Login",
-    details: "Admin user logged in from IP 192.168.1.55",
-    severity: "Info",
-  },
-  {
-    id: "LOG-9007",
-    time: "08:30:00 AM",
-    date: "Yesterday",
-    user: "System",
-    action: "Backup",
-    details: "Daily database backup failed due to storage limit",
-    severity: "Critical",
-  },
-];
+import { api } from "../../../../utils/api";
 
 export default function DispatcherLogsPage() {
+  const [logs, setLogs] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [filterSeverity, setFilterSeverity] = useState("All");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
 
-  const filteredLogs = SYSTEM_LOGS.filter((log) => {
-    const matchesSev =
-      filterSeverity === "All" || log.severity === filterSeverity;
-    const matchesSearch =
-      log.details.toLowerCase().includes(search.toLowerCase()) ||
-      log.user.toLowerCase().includes(search.toLowerCase()) ||
-      log.action.toLowerCase().includes(search.toLowerCase());
-    return matchesSev && matchesSearch;
-  });
+  
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchLogs = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const params = {
+        limit: 50,
+        page: pagination.page,
+      };
+      if (filterSeverity !== "All") {
+        params.severity = filterSeverity;
+      }
+      if (debouncedSearch) {
+        params.search = debouncedSearch;
+      }
+      
+      const data = await api.logs.getAll(params);
+      setLogs(data.logs || []);
+      setPagination(data.pagination || { page: 1, pages: 1, total: 0 });
+    } catch (error) {
+      console.error("Failed to fetch logs:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [filterSeverity, debouncedSearch, pagination.page]);
+
+  useEffect(() => {
+    fetchLogs();
+  }, [fetchLogs]);
+
+  const handleExportCSV = () => {
+    const exportUrl = api.logs.exportCSV({ severity: filterSeverity });
+    window.open(exportUrl, '_blank');
+  };
+
+  const getTimeDisplay = (date) => {
+    const logDate = new Date(date);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    let dateDisplay;
+    if (logDate.toDateString() === today.toDateString()) {
+      dateDisplay = "Today";
+    } else if (logDate.toDateString() === yesterday.toDateString()) {
+      dateDisplay = "Yesterday";
+    } else {
+      dateDisplay = logDate.toLocaleDateString();
+    }
+
+    const timeDisplay = logDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    
+    return { dateDisplay, timeDisplay };
+  };
 
   const getSeverityIcon = (sev) => {
     switch (sev) {
@@ -124,22 +114,33 @@ export default function DispatcherLogsPage() {
       <DispatcherSidebar />
 
       <main className="flex-1 ml-64 p-8">
-        {/* Header */}
+        {}
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white mb-1">
               System Audit Logs
             </h1>
             <p className="text-zinc-500 text-sm">
-              Review operational history and system alerts.
+              Review operational history and system alerts. {pagination.total} total logs.
             </p>
           </div>
-          <button className="bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-800 px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-colors">
-            <Download className="w-4 h-4" /> Export CSV
-          </button>
+          <div className="flex gap-2">
+            <button 
+              onClick={fetchLogs}
+              className="bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-800 px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-colors"
+            >
+              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+            <button 
+              onClick={handleExportCSV}
+              className="bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-800 px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-colors"
+            >
+              <Download className="w-4 h-4" /> Export CSV
+            </button>
+          </div>
         </div>
 
-        {/* Toolbar */}
+        {}
         <div className="bg-zinc-900/50 border border-zinc-800 p-4 rounded-2xl mb-6 flex flex-col md:flex-row gap-4 justify-between">
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-3 w-4 h-4 text-zinc-500" />
@@ -168,7 +169,7 @@ export default function DispatcherLogsPage() {
           </div>
         </div>
 
-        {/* Logs Table */}
+        {}
         <div className="bg-zinc-900/30 border border-zinc-800 rounded-2xl overflow-hidden">
           <div className="grid grid-cols-12 gap-4 p-4 border-b border-zinc-800 bg-zinc-900/50 text-xs font-bold text-zinc-500 uppercase tracking-wider">
             <div className="col-span-2">Timestamp</div>
@@ -178,56 +179,94 @@ export default function DispatcherLogsPage() {
             <div className="col-span-5">Details</div>
           </div>
 
-          <div className="divide-y divide-zinc-800/50">
-            {filteredLogs.map((log) => (
-              <div
-                key={log.id}
-                className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-zinc-800/30 transition-colors text-sm"
-              >
-                {/* Time */}
-                <div className="col-span-2">
-                  <div className="flex items-center gap-2 text-zinc-300 font-mono text-xs">
-                    <Calendar className="w-3 h-3 text-zinc-600" /> {log.date}
-                  </div>
-                  <div className="flex items-center gap-2 text-zinc-500 font-mono text-xs mt-1">
-                    <Clock className="w-3 h-3 text-zinc-600" /> {log.time}
-                  </div>
-                </div>
-
-                {/* Level */}
-                <div className="col-span-1">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+            </div>
+          ) : logs.length === 0 ? (
+            <div className="text-center py-16 text-zinc-500">
+              <Info className="w-12 h-12 mx-auto mb-4 opacity-30" />
+              <p>No logs found</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-zinc-800/50">
+              {logs.map((log) => {
+                const { dateDisplay, timeDisplay } = getTimeDisplay(log.createdAt);
+                return (
                   <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center border ${getSeverityStyles(
-                      log.severity
-                    )}`}
+                    key={log._id}
+                    className="grid grid-cols-12 gap-4 p-4 items-center hover:bg-zinc-800/30 transition-colors text-sm"
                   >
-                    {getSeverityIcon(log.severity)}
+                    {}
+                    <div className="col-span-2">
+                      <div className="flex items-center gap-2 text-zinc-300 font-mono text-xs">
+                        <Calendar className="w-3 h-3 text-zinc-600" /> {dateDisplay}
+                      </div>
+                      <div className="flex items-center gap-2 text-zinc-500 font-mono text-xs mt-1">
+                        <Clock className="w-3 h-3 text-zinc-600" /> {timeDisplay}
+                      </div>
+                    </div>
+
+                    {}
+                    <div className="col-span-1">
+                      <div
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center border ${getSeverityStyles(
+                          log.severity
+                        )}`}
+                      >
+                        {getSeverityIcon(log.severity)}
+                      </div>
+                    </div>
+
+                    {}
+                    <div className="col-span-2 flex items-center gap-2 text-zinc-300">
+                      <div className="w-6 h-6 rounded-full bg-zinc-800 flex items-center justify-center text-[10px] font-bold text-zinc-500">
+                        {log.user?.charAt(0) || 'S'}
+                      </div>
+                      {log.user || 'System'}
+                    </div>
+
+                    {}
+                    <div className="col-span-2">
+                      <span className="font-bold text-white">{log.action}</span>
+                      <p className="text-xs text-zinc-500 font-mono mt-0.5">
+                        {log._id?.slice(-8).toUpperCase()}
+                      </p>
+                    </div>
+
+                    {}
+                    <div className="col-span-5 text-zinc-400">{log.details}</div>
                   </div>
-                </div>
-
-                {/* User */}
-                <div className="col-span-2 flex items-center gap-2 text-zinc-300">
-                  <div className="w-6 h-6 rounded-full bg-zinc-800 flex items-center justify-center text-[10px] font-bold text-zinc-500">
-                    {log.user.charAt(0)}
-                  </div>
-                  {log.user}
-                </div>
-
-                {/* Action */}
-                <div className="col-span-2">
-                  <span className="font-bold text-white">{log.action}</span>
-                  <p className="text-xs text-zinc-500 font-mono mt-0.5">
-                    {log.id}
-                  </p>
-                </div>
-
-                {/* Details */}
-                <div className="col-span-5 text-zinc-400">{log.details}</div>
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
+
+        {}
+        {pagination.pages > 1 && (
+          <div className="flex items-center justify-center gap-2 mt-6">
+            <button
+              onClick={() => setPagination(p => ({ ...p, page: Math.max(1, p.page - 1) }))}
+              disabled={pagination.page === 1}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800 disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <span className="text-zinc-500 text-sm">
+              Page {pagination.page} of {pagination.pages}
+            </span>
+            <button
+              onClick={() => setPagination(p => ({ ...p, page: Math.min(p.pages, p.page + 1) }))}
+              disabled={pagination.page === pagination.pages}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800 disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        )}
       </main>
     </div>
   );
 }
+

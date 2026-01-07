@@ -1,6 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
-  Settings,
   Shield,
   Flame,
   Activity,
@@ -11,84 +10,67 @@ import {
   Pen,
   Zap,
   Droplet,
+  Loader2,
+  Trash2,
 } from "lucide-react";
 import AdminSidebar from "../../../../components/Admin/AdminSidebar";
+import { api } from "../../../../utils/api";
 
-// Import Modals
 import AddServiceModal from "../../../../components/Admin/Modals/AddServiceModal";
 import EditServiceModal from "../../../../components/Admin/Modals/EditServiceModal";
 
-// Mock Data
-const INITIAL_SERVICES = [
-  {
-    id: "SVC-01",
-    name: "Police",
-    desc: "Law enforcement and traffic control",
-    active: true,
-    color: "Blue",
-    icon: "Shield",
-    resources: 24,
-  },
-  {
-    id: "SVC-02",
-    name: "Fire",
-    desc: "Fire suppression and rescue",
-    active: true,
-    color: "Red",
-    icon: "Flame",
-    resources: 12,
-  },
-  {
-    id: "SVC-03",
-    name: "Medical",
-    desc: "Emergency medical services",
-    active: true,
-    color: "Emerald",
-    icon: "Activity",
-    resources: 18,
-  },
-  {
-    id: "SVC-04",
-    name: "Coast Guard",
-    desc: "Maritime safety",
-    active: false,
-    color: "Orange",
-    icon: "LifeBuoy",
-    resources: 0,
-  },
-];
-
 export default function AdminServiceManagement() {
-  const [services, setServices] = useState(INITIAL_SERVICES);
+  const [services, setServices] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingService, setEditingService] = useState(null);
 
-  // --- HANDLERS ---
-  const handleAddService = (data) => {
-    const newService = {
-      ...data,
-      id: `SVC-${Math.floor(Math.random() * 100)}`,
-      active: true,
-      desc: "New active service department",
-      resources: 0,
-    };
-    setServices([...services, newService]);
+  const fetchServices = async () => {
+    try {
+      setIsLoading(true);
+      const data = await api.services.getAll();
+      setServices(data.map((s) => ({ ...s, id: s._id })));
+    } catch (error) {
+      console.error("Failed to fetch services:", error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleUpdateService = (data) => {
-    setServices(
-      services.map((s) => (s.id === editingService.id ? { ...s, ...data } : s))
-    );
-    setEditingService(null);
+  useEffect(() => {
+    fetchServices();
+  }, []);
+
+  const handleAddService = async (data) => {
+    try {
+      await api.services.create(data);
+      fetchServices();
+      setIsAddOpen(false);
+    } catch (error) {
+      alert("Failed to add service: " + error.message);
+    }
   };
 
-  const toggleActive = (id) => {
-    setServices(
-      services.map((s) => (s.id === id ? { ...s, active: !s.active } : s))
-    );
+  const handleUpdateService = async (data) => {
+    try {
+      await api.services.update(editingService.id, data);
+      fetchServices();
+      setEditingService(null);
+    } catch (error) {
+      alert("Failed to update service: " + error.message);
+    }
   };
 
-  // Helper to render dynamic icons
+  const toggleActive = async (id) => {
+    const service = services.find((s) => s.id === id);
+    try {
+      await api.services.update(id, { ...service, active: !service.active });
+      fetchServices();
+    } catch (error) {
+      alert("Failed to toggle service: " + error.message);
+    }
+  };
+
   const getIcon = (iconName) => {
     switch (iconName) {
       case "Shield":
@@ -111,7 +93,6 @@ export default function AdminServiceManagement() {
       <AdminSidebar />
 
       <main className="flex-1 ml-64 p-8">
-        {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white">
@@ -129,83 +110,93 @@ export default function AdminServiceManagement() {
           </button>
         </div>
 
-        {/* Services List */}
-        <div className="space-y-4">
-          {services.map((svc) => (
-            <div
-              key={svc.id}
-              className={`p-6 rounded-2xl border transition-all ${
-                svc.active
-                  ? "bg-zinc-900/50 border-zinc-800"
-                  : "bg-zinc-950 border-zinc-900 opacity-60"
-              }`}
-            >
-              <div className="flex justify-between items-start">
-                {/* Left: Icon & Info */}
-                <div className="flex items-start gap-4">
-                  <div
-                    className={`p-3 rounded-xl bg-zinc-950 border border-zinc-800 shadow-inner`}
-                  >
-                    {getIcon(svc.icon)}
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                      {svc.name} Department
-                      {!svc.active && (
-                        <span className="text-[10px] bg-zinc-800 text-zinc-500 px-2 py-0.5 rounded uppercase">
-                          Inactive
+        {isLoading ? (
+          <div className="p-12 flex justify-center text-zinc-500">
+            <Loader2 className="w-8 h-8 animate-spin" />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {services.map((svc) => (
+              <div
+                key={svc.id}
+                className={`p-6 rounded-2xl border transition-all ${
+                  svc.active
+                    ? "bg-zinc-900/50 border-zinc-800"
+                    : "bg-zinc-950 border-zinc-900 opacity-60"
+                }`}
+              >
+                <div className="flex justify-between items-start">
+                  <div className="flex items-start gap-4">
+                    <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 shadow-inner">
+                      {getIcon(svc.icon)}
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                        {svc.name} Department
+                        {!svc.active && (
+                          <span className="text-[10px] bg-zinc-800 text-zinc-500 px-2 py-0.5 rounded uppercase">
+                            Inactive
+                          </span>
+                        )}
+                      </h3>
+                      <p className="text-zinc-500 text-sm">{svc.description}</p>
+                      <div className="flex items-center gap-4 mt-3">
+                        <span className="text-xs text-zinc-400 bg-zinc-950 px-2 py-1 rounded border border-zinc-800 flex items-center gap-1">
+                          <span
+                            className="w-2 h-2 rounded-full"
+                            style={{
+                              backgroundColor: svc.color?.toLowerCase(),
+                            }}
+                          />
+                          Theme: {svc.color}
                         </span>
-                      )}
-                    </h3>
-                    <p className="text-zinc-500 text-sm">{svc.desc}</p>
-
-                    {/* Metrics / Badges */}
-                    <div className="flex items-center gap-4 mt-3">
-                      <span className="text-xs text-zinc-400 bg-zinc-950 px-2 py-1 rounded border border-zinc-800 flex items-center gap-1">
-                        <span
-                          className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: svc.color.toLowerCase() }}
-                        />
-                        Theme: {svc.color}
-                      </span>
-                      <span className="text-xs text-zinc-400 bg-zinc-950 px-2 py-1 rounded border border-zinc-800">
-                        Resources: {svc.resources}
-                      </span>
+                        <span className="text-xs text-zinc-400 bg-zinc-950 px-2 py-1 rounded border border-zinc-800">
+                          Active Units: {svc.activeUnits || 0}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Right: Actions */}
-                <div className="flex items-center gap-4">
-                  <button
-                    onClick={() => setEditingService(svc)}
-                    className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-500 hover:text-white transition-colors"
-                  >
-                    <Pen className="w-5 h-5" />
-                  </button>
-
-                  <button
-                    onClick={() => toggleActive(svc.id)}
-                    className={`text-2xl transition-colors ${
-                      svc.active
-                        ? "text-emerald-500 hover:text-emerald-400"
-                        : "text-zinc-700 hover:text-zinc-600"
-                    }`}
-                  >
-                    {svc.active ? (
-                      <ToggleRight className="w-10 h-10" />
-                    ) : (
-                      <ToggleLeft className="w-10 h-10" />
-                    )}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setEditingService(svc)}
+                      className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-500 hover:text-white transition-colors"
+                      title="Edit Service"
+                    >
+                      <Pen className="w-5 h-5" />
+                    </button>
+                    <button
+                      onClick={() => toggleActive(svc.id)}
+                      className={`p-2 rounded-lg transition-colors ${
+                        svc.active
+                          ? "text-emerald-500 hover:bg-emerald-500/10"
+                          : "text-zinc-600 hover:text-zinc-500 hover:bg-zinc-800/50"
+                      }`}
+                      title={
+                        svc.active ? "Deactivate Service" : "Activate Service"
+                      }
+                    >
+                      {svc.active ? (
+                        <ToggleRight className="w-8 h-8" />
+                      ) : (
+                        <ToggleLeft className="w-8 h-8" />
+                      )}
+                    </button>
+                    <button
+                      onClick={() => handleDeleteService(svc.id)}
+                      className="p-2 hover:bg-red-500/10 rounded-lg text-zinc-600 hover:text-red-500 transition-colors ml-2"
+                      title="Delete Service"
+                    >
+                      <Trash2 className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </main>
 
-      {/* --- MODALS --- */}
       <AddServiceModal
         isOpen={isAddOpen}
         onClose={() => setIsAddOpen(false)}

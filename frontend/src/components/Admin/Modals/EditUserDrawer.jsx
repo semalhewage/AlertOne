@@ -32,7 +32,7 @@ export default function EditUserDrawer({ isOpen, onClose, user, onSave }) {
         }`}
       >
         <div className="h-full flex flex-col">
-          {/* Header */}
+          {}
           <div className="p-6 border-b border-zinc-800 flex justify-between items-center bg-zinc-950">
             <div>
               <h2 className="text-xl font-bold text-white">Edit User</h2>
@@ -48,7 +48,7 @@ export default function EditUserDrawer({ isOpen, onClose, user, onSave }) {
             </button>
           </div>
 
-          {/* Content */}
+          {}
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             <div className="space-y-4">
               <div>
@@ -122,7 +122,7 @@ export default function EditUserDrawer({ isOpen, onClose, user, onSave }) {
               </div>
             </div>
 
-            {/* Actions */}
+            {}
             <div className="space-y-3 pt-4 border-t border-zinc-800">
               <button className="w-full flex items-center justify-between p-3 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-violet-500 transition-colors group">
                 <span className="flex items-center gap-3 text-sm text-white font-medium">
@@ -141,8 +141,8 @@ export default function EditUserDrawer({ isOpen, onClose, user, onSave }) {
           <div className="pt-6 mt-6 border-t border-zinc-800">
             <button
               onClick={() => {
-                onSave(formData); // <--- FIXED: Must pass formData here!
-                // onClose(); // Remove this if you want to wait for API success before closing
+                onSave(formData); 
+                
               }}
               className="w-full py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-xl font-bold flex items-center justify-center gap-2"
             >
