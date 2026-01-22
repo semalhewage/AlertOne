@@ -151,6 +151,13 @@ export const api = {
         method: "POST",
         body: JSON.stringify(data),
       }),
+    // Public endpoint for citizen emergency reports (no auth required)
+    report: (data) =>
+      fetchWithAuth(`${API_BASE_URL}/incidents/report`, {
+        method: "POST",
+        body: JSON.stringify(data),
+        includeAuth: false,
+      }),
     update: (id, data) =>
       fetchWithAuth(`${API_BASE_URL}/incidents/${id}`, {
         method: "PUT",
@@ -191,7 +198,7 @@ export const api = {
         `${API_BASE_URL}/messages/${userId}/${otherUserId}/read-all`,
         {
           method: "PUT",
-        }
+        },
       ),
     getUnreadCount: (userId) =>
       fetchWithAuth(`${API_BASE_URL}/messages/unread/${userId}`),
@@ -213,7 +220,7 @@ export const api = {
       if (params.endDate) queryParams.append("endDate", params.endDate);
       const queryString = queryParams.toString();
       return fetchWithAuth(
-        `${API_BASE_URL}/logs${queryString ? `?${queryString}` : ""}`
+        `${API_BASE_URL}/logs${queryString ? `?${queryString}` : ""}`,
       );
     },
     getStats: () => fetchWithAuth(`${API_BASE_URL}/logs/stats`),

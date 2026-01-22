@@ -37,11 +37,28 @@ io.on("connection", (socket) => {
 
   socket.on("join", (userId) => {
     socket.join(userId);
+    socket.userId = userId; // Store userId for disconnect handling
     console.log(`User ${userId} joined their room`);
+    // Notify others that user is online
+    socket.broadcast.emit("user-online", userId);
+  });
+
+  // Handle sending messages in real-time
+  socket.on("send-message", ({ receiver, message }) => {
+    io.to(receiver).emit("new-message", message);
+  });
+
+  // Handle typing indicators
+  socket.on("typing", ({ userId, receiverId, isTyping }) => {
+    io.to(receiverId).emit("typing-status", { userId, isTyping });
   });
 
   socket.on("disconnect", () => {
     console.log("Client disconnected:", socket.id);
+    // Notify others that user is offline
+    if (socket.userId) {
+      socket.broadcast.emit("user-offline", socket.userId);
+    }
   });
 });
 
@@ -50,7 +67,7 @@ app.use(
   cors({
     origin: process.env.FRONTEND_URL || "http://localhost:5173",
     credentials: true,
-  })
+  }),
 );
 app.use(express.json());
 

@@ -4,7 +4,7 @@ import { Truck, Hash, Zap } from "lucide-react";
 
 export default function AddVehicleModal({ isOpen, onClose, onAdd }) {
   const [formData, setFormData] = useState({
-    id: "",
+    vehicleId: "",
     type: "Patrol Car",
     service: "Police",
   });
@@ -48,7 +48,9 @@ export default function AddVehicleModal({ isOpen, onClose, onAdd }) {
               type="text"
               className="w-full bg-zinc-950 border border-zinc-800 rounded-xl py-2 pl-10 text-white text-sm focus:border-violet-500 outline-none"
               placeholder="Ex: P-204"
-              onChange={(e) => setFormData({ ...formData, id: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, vehicleId: e.target.value })
+              }
             />
           </div>
         </div>

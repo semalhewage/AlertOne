@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useParams } from "react-router-dom";
 import {
   Truck,
   Pen,
@@ -15,12 +16,14 @@ import {
 } from "lucide-react";
 import AdminSidebar from "../../../../components/Admin/AdminSidebar";
 import { api } from "../../../../utils/api";
+import socketService from "../../../../utils/socket";
 
 import AddVehicleModal from "../../../../components/Admin/Modals/AddVehicleModal";
 import EditVehicleModal from "../../../../components/Admin/Modals/EditVehicleModal";
 import VehicleMaintenanceModal from "../../../../components/Admin/Modals/VehicleMaintenanceModal";
 
 export default function AdminVehicleManagement() {
+  const { id } = useParams();
   const [vehicles, setVehicles] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState("All");
@@ -45,6 +48,37 @@ export default function AdminVehicleManagement() {
   useEffect(() => {
     fetchVehicles();
   }, []);
+
+  // WebSocket listener for real-time vehicle updates
+  useEffect(() => {
+    const socket = socketService.connect(id);
+
+    socket.on("vehicle-updated", (updatedVehicle) => {
+      setVehicles((prev) =>
+        prev.map((v) =>
+          v._id === updatedVehicle._id || v.id === updatedVehicle._id
+            ? { ...updatedVehicle, id: updatedVehicle._id }
+            : v,
+        ),
+      );
+    });
+
+    socket.on("vehicle-created", (newVehicle) => {
+      setVehicles((prev) => [{ ...newVehicle, id: newVehicle._id }, ...prev]);
+    });
+
+    socket.on("vehicle-deleted", (vehicleId) => {
+      setVehicles((prev) =>
+        prev.filter((v) => v._id !== vehicleId && v.id !== vehicleId),
+      );
+    });
+
+    return () => {
+      socket.off("vehicle-updated");
+      socket.off("vehicle-created");
+      socket.off("vehicle-deleted");
+    };
+  }, [id]);
 
   const handleAddVehicle = async (newVehicle) => {
     try {
@@ -87,7 +121,6 @@ export default function AdminVehicleManagement() {
     }
   };
 
-  
   const filteredVehicles = vehicles.filter((v) => {
     const matchesService = filter === "All" || v.service === filter;
     const searchTerm = search.toLowerCase();
@@ -161,7 +194,6 @@ export default function AdminVehicleManagement() {
     });
   };
 
-  
   const stats = {
     total: vehicles.length,
     available: vehicles.filter((v) => v.status === "Available").length,
@@ -294,7 +326,7 @@ export default function AdminVehicleManagement() {
                     </div>
                     <div
                       className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase border ${getStatusBadge(
-                        veh.status
+                        veh.status,
                       )}`}
                     >
                       {veh.status}

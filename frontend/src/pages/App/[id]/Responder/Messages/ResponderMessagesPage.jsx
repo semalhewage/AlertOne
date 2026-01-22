@@ -28,7 +28,6 @@ export default function ResponderMessagesPage() {
   const typingTimeoutRef = useRef(null);
   const selectedConversationRef = useRef(null);
 
-  
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
   }, [selectedConversation]);
@@ -73,13 +72,12 @@ export default function ResponderMessagesPage() {
   const fetchAllDispatchers = async () => {
     try {
       const users = await api.users.getAll();
-      
+
       const dispatchers = users.filter(
-        (u) => u.role === "Dispatcher" && u._id !== id
+        (u) => u.role === "Dispatcher" && u._id !== id,
       );
       setAllDispatchers(dispatchers);
 
-      
       const chatUserId = searchParams.get("chat");
       if (chatUserId) {
         const targetUser = dispatchers.find((d) => d._id === chatUserId);
@@ -111,15 +109,19 @@ export default function ResponderMessagesPage() {
 
   const handleNewMessage = (message) => {
     const currentConversation = selectedConversationRef.current;
+    // Only process messages FROM the other user (not messages we sent)
     if (
       currentConversation &&
-      (message.sender._id === currentConversation.otherUser._id ||
-        message.receiver._id === currentConversation.otherUser._id)
+      message.sender._id === currentConversation.otherUser._id
     ) {
-      setMessages((prev) => [...prev, message]);
-      if (message.sender._id === currentConversation.otherUser._id) {
-        api.messages.markAsRead(message._id);
-      }
+      setMessages((prev) => {
+        // Prevent duplicates
+        if (prev.some((m) => m._id === message._id)) {
+          return prev;
+        }
+        return [...prev, message];
+      });
+      api.messages.markAsRead(message._id);
     }
     fetchConversations();
   };

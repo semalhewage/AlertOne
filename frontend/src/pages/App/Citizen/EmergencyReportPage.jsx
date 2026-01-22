@@ -139,7 +139,7 @@ export default function EmergencyReportPage() {
         setError("Unable to retrieve location. Please pin manually.");
         setLocationLoading(false);
       },
-      { enableHighAccuracy: true }
+      { enableHighAccuracy: true },
     );
   };
 
@@ -198,7 +198,7 @@ export default function EmergencyReportPage() {
         },
       };
 
-      const response = await api.incidents.create(incidentData);
+      const response = await api.incidents.report(incidentData);
       setCreatedIncident(response);
       setShowSuccess(true);
     } catch (error) {

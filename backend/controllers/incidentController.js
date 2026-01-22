@@ -1,4 +1,5 @@
 const Incident = require("../models/Incident");
+const Vehicle = require("../models/Vehicle");
 const socketModule = require("../socket");
 const { createLog } = require("./logController");
 
@@ -80,6 +81,26 @@ exports.update = async (req, res) => {
       return res.status(404).json({ message: "Incident not found" });
 
     const io = socketModule.getIO();
+
+    // If incident is resolved, release all assigned vehicles
+    if (
+      req.body.status === "Resolved" &&
+      oldIncident &&
+      oldIncident.status !== "Resolved"
+    ) {
+      const vehicleIds = oldIncident.assignedVehicles || [];
+      for (const vehicleId of vehicleIds) {
+        const vehicle = await Vehicle.findByIdAndUpdate(
+          vehicleId,
+          { status: "Available" },
+          { new: true },
+        );
+        if (io && vehicle) {
+          io.emit("vehicle-updated", vehicle);
+        }
+      }
+    }
+
     if (io) {
       io.emit("incident-updated", incident);
     }
@@ -119,8 +140,10 @@ exports.update = async (req, res) => {
 exports.assignResponder = async (req, res) => {
   try {
     const { responderId, vehicleId } = req.body;
-    if (!responderId) {
-      return res.status(400).json({ message: "Responder ID required" });
+    if (!responderId && !vehicleId) {
+      return res
+        .status(400)
+        .json({ message: "Responder ID or Vehicle ID required" });
     }
     if (!req.params.id) {
       return res.status(400).json({ message: "Incident ID required" });
@@ -129,11 +152,24 @@ exports.assignResponder = async (req, res) => {
     if (!incident)
       return res.status(404).json({ message: "Incident not found" });
 
-    if (!incident.assignedResponders.includes(responderId)) {
+    if (responderId && !incident.assignedResponders.includes(responderId)) {
       incident.assignedResponders.push(responderId);
     }
     if (vehicleId && !incident.assignedVehicles.includes(vehicleId)) {
       incident.assignedVehicles.push(vehicleId);
+
+      // Update vehicle status to Assigned
+      const vehicle = await Vehicle.findByIdAndUpdate(
+        vehicleId,
+        { status: "Assigned" },
+        { new: true },
+      );
+
+      // Emit vehicle update via socket
+      const io = socketModule.getIO();
+      if (io && vehicle) {
+        io.emit("vehicle-updated", vehicle);
+      }
     }
 
     await incident.save();
@@ -149,7 +185,7 @@ exports.assignResponder = async (req, res) => {
       severity: "Success",
       user: req.user?.name || "Dispatcher",
       userId: req.user?._id,
-      details: `Assigned responder to incident ${incident.type}`,
+      details: `Assigned ${responderId ? "responder" : ""}${responderId && vehicleId ? " and " : ""}${vehicleId ? "vehicle" : ""} to incident ${incident.type}`,
       targetEntity: "Incident",
       targetEntityId: incident._id,
     });
@@ -165,13 +201,32 @@ exports.delete = async (req, res) => {
     if (!req.params.id) {
       return res.status(400).json({ message: "Incident ID required" });
     }
-    const incident = await Incident.findByIdAndDelete(req.params.id);
-    if (!incident)
+
+    // First get the incident to access assigned vehicles
+    const incidentToDelete = await Incident.findById(req.params.id);
+    if (!incidentToDelete)
       return res.status(404).json({ message: "Incident not found" });
 
     const io = socketModule.getIO();
+
+    // Release all assigned vehicles before deleting the incident
+    const vehicleIds = incidentToDelete.assignedVehicles || [];
+    for (const vehicleId of vehicleIds) {
+      const vehicle = await Vehicle.findByIdAndUpdate(
+        vehicleId,
+        { status: "Available" },
+        { new: true },
+      );
+      if (io && vehicle) {
+        io.emit("vehicle-updated", vehicle);
+      }
+    }
+
+    // Now delete the incident
+    await Incident.findByIdAndDelete(req.params.id);
+
     if (io) {
-      io.emit("incident-deleted", incident._id);
+      io.emit("incident-deleted", incidentToDelete._id);
     }
 
     await createLog({
@@ -179,9 +234,9 @@ exports.delete = async (req, res) => {
       severity: "Warning",
       user: req.user?.name || "Dispatcher",
       userId: req.user?._id,
-      details: `Deleted incident ${incident.type} (${incident._id})`,
+      details: `Deleted incident ${incidentToDelete.type} (${incidentToDelete._id})`,
       targetEntity: "Incident",
-      targetEntityId: incident._id,
+      targetEntityId: incidentToDelete._id,
     });
 
     res.status(200).json({ message: "Incident deleted successfully" });
